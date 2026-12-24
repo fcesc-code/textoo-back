@@ -8,11 +8,12 @@ import {
   NewBestOptionActivityDto,
 } from '../dtos/best-option.activity.dto';
 import { ActivityDto } from '../dtos/activities.dto';
+import { DB_ACTIVITIES_COLLECTION } from './../../keys/BBDD.KEYS';
 
 @Injectable()
 export class BestOptionActivitiesRepository {
   constructor(
-    @InjectModel(MODELS.bestOption)
+    @InjectModel(MODELS.bestOption, DB_ACTIVITIES_COLLECTION)
     private BestOptionActivityModel: Model<BestOptionActivityDto>,
     private activitiesService: SharedActivitiesService,
   ) {}

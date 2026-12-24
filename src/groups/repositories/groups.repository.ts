@@ -7,7 +7,7 @@ import { DB_GROUPS_COLLECTION } from './../../keys/BBDD.KEYS';
 @Injectable()
 export class GroupsRepository {
   constructor(
-    @InjectModel(DB_GROUPS_COLLECTION)
+    @InjectModel(DB_GROUPS_COLLECTION, DB_GROUPS_COLLECTION)
     private GroupModel: Model<GroupDto>,
   ) {}
 

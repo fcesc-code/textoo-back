@@ -8,11 +8,12 @@ import {
   TransformAspectActivityDto,
 } from '../dtos/transform-aspect.activity.dto';
 import { ActivityDto } from '../dtos/activities.dto';
+import { DB_ACTIVITIES_COLLECTION } from './../../keys/BBDD.KEYS';
 
 @Injectable()
 export class TransformAspectActivitiesRepository {
   constructor(
-    @InjectModel(MODELS.bestOption)
+    @InjectModel(MODELS.bestOption, DB_ACTIVITIES_COLLECTION)
     private TransformAspectActivityModel: Model<TransformAspectActivityDto>,
     private activitiesService: SharedActivitiesService,
   ) {}

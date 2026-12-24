@@ -3,11 +3,12 @@ import { Model } from 'mongoose';
 import { InjectModel } from '@nestjs/mongoose';
 import { ActivityDto, CommonActivityDto } from '../dtos/activities.dto';
 import { MODELS } from '../models/activities.models';
+import { DB_ACTIVITIES_COLLECTION } from './../../keys/BBDD.KEYS';
 
 @Injectable()
 export class SharedActivitiesRepository {
   constructor(
-    @InjectModel(MODELS.shared)
+    @InjectModel(MODELS.shared, DB_ACTIVITIES_COLLECTION)
     private ActivityModel: Model<CommonActivityDto>,
   ) {}
 
