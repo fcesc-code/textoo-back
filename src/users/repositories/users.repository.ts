@@ -57,9 +57,13 @@ export class UsersRepository {
   }
 
   async update(userId: string, changes: Partial<UserDto>): Promise<UserDto> {
+    // The profile form sends an empty password when it does not change.
+    const { password, ...otherChanges } = changes;
     const data = await this.UserModel.findByIdAndUpdate(
       { _id: userId },
-      changes,
+      password
+        ? { ...otherChanges, password: await this.hashPassword(password) }
+        : otherChanges,
       { returnDocument: 'after' },
     ).exec();
     return data;

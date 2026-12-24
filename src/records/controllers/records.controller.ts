@@ -78,7 +78,7 @@ export class RecordsController {
     @Res() res,
     @Body() record: RecordConstructor,
   ): Promise<RecordDto> {
-    const recordExists = await this.recordDB.findById(record._id.toHexString());
+    const recordExists = await this.recordDB.findById(String(record._id));
     if (recordExists) {
       return res.status(HttpStatus.BAD_REQUEST).json({
         message: 'Record already exists',
