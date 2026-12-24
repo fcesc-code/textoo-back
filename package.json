@@ -96,7 +96,16 @@
       "!**/main.ts"
     ],
     "coverageDirectory": "../coverage",
-    "testEnvironment": "node"
+    "testEnvironment": "node",
+    "moduleNameMapper": {
+      "/keys/BBDD\\.KEYS$": "<rootDir>/../test/config/database",
+      "/keys/SECRET\\.KEY$": "<rootDir>/../test/config/jwt"
+    },
+    "globals": {
+      "ts-jest": {
+        "isolatedModules": true
+      }
+    }
   },
   "main": "dist/src/index.js",
   "engines": {
