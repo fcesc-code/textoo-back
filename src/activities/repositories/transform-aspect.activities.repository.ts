@@ -7,7 +7,6 @@ import {
   NewTransformAspectActivityDto,
   TransformAspectActivityDto,
 } from '../dtos/transform-aspect.activity.dto';
-import { ActivityDto } from '../dtos/activities.dto';
 import { DB_ACTIVITIES_COLLECTION } from './../../keys/BBDD.KEYS';
 
 @Injectable()
@@ -21,7 +20,7 @@ export class TransformAspectActivitiesRepository {
   async create(
     activity: NewTransformAspectActivityDto,
   ): Promise<TransformAspectActivityDto> {
-    const activityWithId: ActivityDto = this.activitiesService.addId(activity);
+    const activityWithId = this.activitiesService.addId(activity);
     const data: TransformAspectActivityDto =
       await this.TransformAspectActivityModel.create(activityWithId);
     return data;
@@ -41,7 +40,7 @@ export class TransformAspectActivitiesRepository {
       await this.TransformAspectActivityModel.findByIdAndUpdate(
         { _id: activityId },
         changes,
-        { returnOriginal: false },
+        { returnDocument: 'after' },
       ).exec();
     return data;
   }

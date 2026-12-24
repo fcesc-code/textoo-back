@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { Model } from 'mongoose';
 import { InjectModel } from '@nestjs/mongoose';
 import { ActivityDto, CommonActivityDto } from '../dtos/activities.dto';
+import { ActivityType } from '../dtos/activity.interfaces';
+import { SupportedLanguages } from './../../shared/interfaces/global.interfaces';
 import { MODELS } from '../models/activities.models';
 import { DB_ACTIVITIES_COLLECTION } from './../../keys/BBDD.KEYS';
 
@@ -23,7 +25,9 @@ export class SharedActivitiesRepository {
   }
 
   async findByType(type: string): Promise<ActivityDto[]> {
-    const data = await this.ActivityModel.find({ type }).exec();
+    const data = await this.ActivityModel.find({
+      type: type as ActivityType,
+    }).exec();
     return data;
   }
 
@@ -40,7 +44,9 @@ export class SharedActivitiesRepository {
   }
 
   async findByLanguage(language: string): Promise<ActivityDto[]> {
-    const data = await this.ActivityModel.find({ language }).exec();
+    const data = await this.ActivityModel.find({
+      language: language as SupportedLanguages,
+    }).exec();
     return data;
   }
 

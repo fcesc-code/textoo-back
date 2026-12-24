@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { ObjectId } from 'mongodb';
+import { Types } from 'mongoose';
 import { SupportedLanguages } from './../../shared/interfaces/global.interfaces';
 import { UserRoles } from './../../shared/interfaces/global.interfaces';
 
@@ -51,7 +51,7 @@ export abstract class NewUserDto {
 
 export class UserDto extends NewUserDto {
   @ApiProperty()
-  readonly _id: ObjectId;
+  readonly _id: Types.ObjectId;
 
   constructor({
     _id,
@@ -91,7 +91,7 @@ export interface UserInfo {
 }
 
 export interface UserConstructor {
-  _id?: ObjectId;
+  _id?: Types.ObjectId;
   alias: string;
   avatar: string;
   activeGroups: string[];

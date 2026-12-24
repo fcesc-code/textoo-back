@@ -1,10 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { ObjectId } from 'mongodb';
+import { Types } from 'mongoose';
 import { SupportedLanguages } from './../../shared/interfaces/global.interfaces';
 
 export abstract class RecordDto {
   @ApiProperty()
-  readonly _id: ObjectId;
+  readonly _id: Types.ObjectId;
 
   @ApiProperty()
   readonly activitiesRecord: ActivityRecord[];
@@ -16,7 +16,7 @@ export abstract class RecordDto {
 }
 
 export interface RecordConstructor {
-  _id: ObjectId;
+  _id: Types.ObjectId;
   activitiesRecord: ActivityRecord[];
 }
 

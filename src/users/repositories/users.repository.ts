@@ -60,25 +60,19 @@ export class UsersRepository {
     const data = await this.UserModel.findByIdAndUpdate(
       { _id: userId },
       changes,
-      { returnOriginal: false },
+      { returnDocument: 'after' },
     ).exec();
     return data;
   }
 
   async aliasAlreadyExist(user: Partial<UserDto>): Promise<boolean> {
-    const exists = await this.UserModel.findOne({ alias: user.alias })
-      .limit(1)
-      .count()
-      .exec();
-    return exists > 0 ? true : false;
+    const exists = await this.UserModel.exists({ alias: user.alias }).exec();
+    return exists ? true : false;
   }
 
   async emailAlreadyExist(user: Partial<UserDto>): Promise<boolean> {
-    const exists = await this.UserModel.findOne({ email: user.email })
-      .limit(1)
-      .count()
-      .exec();
-    const result = exists > 0 ? true : false;
+    const exists = await this.UserModel.exists({ email: user.email }).exec();
+    const result = exists ? true : false;
     return result;
   }
 

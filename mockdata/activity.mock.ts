@@ -1,7 +1,7 @@
 import { SupportedLanguages } from './../src/shared/interfaces/global.interfaces';
 
 export const MOCK_ACTIVITY_SELECT_TEXT = {
-  _id: '9e26ab71-a2d0-43b5-b0fa-38910b7ebe1b',
+  _id: '6256851832fa9c667feb5c01',
   timestamps: {
     created: new Date('2020-04-01T00:00:00.000Z'),
     modified: new Date('2020-04-01T00:00:00.000Z'),
@@ -40,7 +40,7 @@ Foll d'una dolça metzina.`,
 };
 
 export const MOCK_ACTIVITY_BEST_OPTION = {
-  _id: '120460f9-5a23-4050-95a9-4f9d1de87672',
+  _id: '6256851832fa9c667feb5c02',
   timestamps: {
     created: new Date('2020-04-01T00:00:00.000Z'),
     modified: new Date('2020-04-01T00:00:00.000Z'),
@@ -121,7 +121,7 @@ estalviat, ara no té més diners que el sou.`,
 };
 
 export const MOCK_ACTIVITY_TRANSFORM_ASPECT = {
-  _id: 'ae40070d-6edd-4e95-aab7-8ad5a02ebc8a',
+  _id: '6256851832fa9c667feb5c03',
   timestamps: {
     created: new Date('2020-04-01T00:00:00.000Z'),
     modified: new Date('2020-04-01T00:00:00.000Z'),

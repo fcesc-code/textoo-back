@@ -5,12 +5,12 @@ export enum SupportedLanguages {
 }
 
 export enum UserRoles {
-  'teacher',
-  'learner',
+  teacher,
+  learner,
 }
 
 export enum SystemRoles {
-  'admin',
-  'editor',
-  'user',
+  admin,
+  editor,
+  user,
 }

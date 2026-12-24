@@ -45,7 +45,6 @@ Main commands:
 | `npm run lint` | Runs ESLint for javascript and html files, showing a report. If you are using VSCode, the extension for ESLint works too. |
 | `npm run lint:ci` | Runs ESLint aud automatically fixes the warnings and errors that can be fixed. |
 | `npm run test` | Runs the tests and opens jasmine in a browser, so that tests are re-run if a file is modified. Recommended option for development. |
-| `npm run test:e2e` | Runs the e2e tests once and returns an exit code. |
 | `npm run test:ci` | Runs the tests once and returns an exit code, so that it can be integrated in a CI pipeline. Option for continuous integration. |
 | `npm run test:cov` | Runs the tests once and generates a coverage report in lcov and html formats. Lcov is used for code scanner sonarqube. |
 | `npm run ci` | Runs `lint`, `test`, `clean` and `build` scripts sequentially, this is rather to integrate in a CI process but can also be run manually. |
