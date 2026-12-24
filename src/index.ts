@@ -8,34 +8,11 @@ import * as express from 'express';
 
 const server = express();
 
-const WHITELIST = [
-  'https://textoo-fcd1f.web.app/',
-  'https://textoo-fcd1f.web.app',
-  'http://localhost:4200/',
-  'http://localhost:4200',
-  '*',
-  undefined,
-];
+const WHITELIST = ['https://textoo-fcd1f.web.app', 'http://localhost:4200'];
 const corsOptions = {
-  origin: function (origin, callback) {
-    console.log(origin);
-    if (WHITELIST.filter((x) => x && x.startsWith(origin))) {
-      console.log('The CORS policy for this site allow access from ', origin);
-      callback(null, true);
-    } else {
-      console.log(
-        '\n\n\nThe CORS policy for this site does not allow access from ',
-        origin,
-      );
-      callback(
-        new Error(
-          '\n\n\n\n\n The CORS policy for this site does not allow access from ' +
-            origin,
-        ),
-        false,
-      );
-    }
-  },
+  // requests without origin (same site, curl, server to server) are allowed
+  origin: (origin, callback) =>
+    callback(null, !origin || WHITELIST.includes(origin)),
   allowedHeaders: [
     'origin',
     'x-requested-with',
@@ -90,16 +67,6 @@ export const createNestServer = async (
   );
 
   // app.use(compression());
-
-  app.use((req, res, next) => {
-    res.header('Access-Control-Allow-Origin', '*');
-    res.header(
-      'Access-Control-Allow-Methods',
-      'GET,PUT,POST,DELETE,OPTIONS,PATCH',
-    );
-    res.header('Access-Control-Allow-Headers', 'Content-Type, Accept');
-    next();
-  });
 
   app.enableCors(corsOptions);
   // app.enableCors();
