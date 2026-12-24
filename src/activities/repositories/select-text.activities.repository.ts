@@ -8,11 +8,12 @@ import {
   SelectTextActivityDto,
 } from '../dtos/select-text-activity.dto';
 import { ActivityDto } from '../dtos/activities.dto';
+import { DB_ACTIVITIES_COLLECTION } from './../../keys/BBDD.KEYS';
 
 @Injectable()
 export class SelectTextActivitiesRepository {
   constructor(
-    @InjectModel(MODELS.selectText)
+    @InjectModel(MODELS.selectText, DB_ACTIVITIES_COLLECTION)
     private SelectTextActivityModel: Model<SelectTextActivityDto>,
     private activitiesService: SharedActivitiesService,
   ) {}
