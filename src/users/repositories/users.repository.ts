@@ -57,11 +57,16 @@ export class UsersRepository {
   }
 
   async update(userId: string, changes: Partial<UserDto>): Promise<UserDto> {
-    const data = await this.UserModel.findByIdAndUpdate(
-      { _id: userId },
-      changes,
-      { returnDocument: 'after' },
-    ).exec();
+    // The profile form sends an empty password when it does not change.
+    const { password, ...values } = changes;
+    if (password) {
+      values['password'] = await this.hashPassword(String(password));
+    }
+    // The document only accepts the fields of the schema, never operators.
+    const user = await this.UserModel.findById(userId).exec();
+    if (!user) return null;
+    user.set(values);
+    const data = await user.save();
     return data;
   }
 
