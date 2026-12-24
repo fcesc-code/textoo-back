@@ -62,12 +62,11 @@ export class UsersRepository {
     if (password) {
       values['password'] = await this.hashPassword(String(password));
     }
-    // With $set, the operators that the request may contain are not executed.
-    const data = await this.UserModel.findOneAndUpdate(
-      { _id: { $eq: String(userId) } },
-      { $set: values },
-      { returnDocument: 'after' },
-    ).exec();
+    // The document only accepts the fields of the schema, never operators.
+    const user = await this.UserModel.findById(userId).exec();
+    if (!user) return null;
+    user.set(values);
+    const data = await user.save();
     return data;
   }
 
