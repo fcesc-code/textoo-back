@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { ObjectId } from 'mongodb';
+import { Types } from 'mongoose';
 
 import { ActivityDto } from './activity.dto';
 import { ActivityType } from './activity.interfaces';
@@ -59,7 +59,7 @@ export class NewSelectTextActivityDto extends ActivityDto {
 
 export class SelectTextActivityDto extends NewSelectTextActivityDto {
   @ApiProperty()
-  readonly _id: ObjectId;
+  readonly _id: Types.ObjectId;
 
   constructor({
     _id,
@@ -86,6 +86,6 @@ export class SelectTextActivityDto extends NewSelectTextActivityDto {
       text,
       positions,
     });
-    this._id = new ObjectId(_id);
+    this._id = new Types.ObjectId(_id);
   }
 }

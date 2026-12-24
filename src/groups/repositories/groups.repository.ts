@@ -50,15 +50,12 @@ export class GroupsRepository {
     const data = await this.GroupModel.findByIdAndUpdate(
       { _id: groupId },
       changes,
-      { returnOriginal: false },
+      { returnDocument: 'after' },
     ).exec();
     return data;
   }
   async aliasAlreadyExist(group: Partial<GroupDto>): Promise<boolean> {
-    const exists = await this.GroupModel.findOne({ alias: group.alias })
-      .limit(1)
-      .count()
-      .exec();
-    return exists > 0 ? true : false;
+    const exists = await this.GroupModel.exists({ alias: group.alias }).exec();
+    return exists ? true : false;
   }
 }

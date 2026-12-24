@@ -7,8 +7,7 @@ export interface Question_ActivityTransformAspect {
   validSolutions: string[];
 }
 
-export interface TransformAspectActivityConstructor
-  extends ActivityConstructor {
+export interface TransformAspectActivityConstructor extends ActivityConstructor {
   _id?: string;
   text: string;
   questions: Question_ActivityTransformAspect[];

@@ -19,7 +19,7 @@ export class RecordsRepository {
       $and: [
         { _id: userId },
         {
-          activitiesRecord: { activityId },
+          activitiesRecord: { activityId } as any,
         },
       ],
     }).exec();
@@ -34,7 +34,7 @@ export class RecordsRepository {
       $and: [
         { _id: userId },
         {
-          activitiesRecord: { language },
+          activitiesRecord: { language } as any,
         },
       ],
     }).exec();
@@ -63,7 +63,7 @@ export class RecordsRepository {
     const data = await this.RecordModel.findByIdAndUpdate(
       { _id: recordId },
       changes,
-      { returnOriginal: false },
+      { returnDocument: 'after' },
     ).exec();
     return data;
   }

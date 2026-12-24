@@ -7,7 +7,6 @@ import {
   NewSelectTextActivityDto,
   SelectTextActivityDto,
 } from '../dtos/select-text-activity.dto';
-import { ActivityDto } from '../dtos/activities.dto';
 import { DB_ACTIVITIES_COLLECTION } from './../../keys/BBDD.KEYS';
 
 @Injectable()
@@ -21,7 +20,7 @@ export class SelectTextActivitiesRepository {
   async create(
     activity: NewSelectTextActivityDto,
   ): Promise<SelectTextActivityDto> {
-    const activityWithId: ActivityDto = this.activitiesService.addId(activity);
+    const activityWithId = this.activitiesService.addId(activity);
     const data: SelectTextActivityDto =
       await this.SelectTextActivityModel.create(activityWithId);
     return data;
@@ -41,7 +40,7 @@ export class SelectTextActivitiesRepository {
       await this.SelectTextActivityModel.findByIdAndUpdate(
         { _id: activityId },
         changes,
-        { returnOriginal: false },
+        { returnDocument: 'after' },
       ).exec();
     return data;
   }

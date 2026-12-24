@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { ObjectId } from 'mongodb';
+import { Types } from 'mongoose';
 
 export abstract class NewGroupDto {
   @ApiProperty()
@@ -24,7 +24,7 @@ export abstract class NewGroupDto {
 
 export abstract class GroupDto extends NewGroupDto {
   @ApiProperty()
-  readonly _id: ObjectId;
+  readonly _id: Types.ObjectId;
 
   constructor({
     _id,
@@ -39,7 +39,7 @@ export abstract class GroupDto extends NewGroupDto {
 }
 
 export interface GroupConstructor {
-  _id?: ObjectId;
+  _id?: Types.ObjectId;
   alias: string;
   avatar: string;
   users: string[];

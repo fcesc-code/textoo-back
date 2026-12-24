@@ -7,7 +7,6 @@ import {
   BestOptionActivityDto,
   NewBestOptionActivityDto,
 } from '../dtos/best-option.activity.dto';
-import { ActivityDto } from '../dtos/activities.dto';
 import { DB_ACTIVITIES_COLLECTION } from './../../keys/BBDD.KEYS';
 
 @Injectable()
@@ -21,7 +20,7 @@ export class BestOptionActivitiesRepository {
   async create(
     activity: NewBestOptionActivityDto,
   ): Promise<BestOptionActivityDto> {
-    const activityWithId: ActivityDto = this.activitiesService.addId(activity);
+    const activityWithId = this.activitiesService.addId(activity);
     const data: BestOptionActivityDto =
       await this.BestOptionActivityModel.create(activityWithId);
     return data;
@@ -41,7 +40,7 @@ export class BestOptionActivitiesRepository {
       await this.BestOptionActivityModel.findByIdAndUpdate(
         { _id: activityId },
         changes,
-        { returnOriginal: false },
+        { returnDocument: 'after' },
       ).exec();
     return data;
   }
