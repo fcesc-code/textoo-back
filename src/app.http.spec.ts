@@ -118,6 +118,13 @@ describe('API', () => {
     await call('PUT', `/users/${userId}`, { password: PASSWORD });
   });
 
+  it('should not execute operators sent in the changes', async () => {
+    await call('PUT', `/users/${userId}`, { $unset: { email: '' } });
+    const { body } = await call('GET', `/users/${userId}`);
+    expect(body.email).toBe(USER.email);
+    expect((await login(PASSWORD)).status).toBe(201);
+  });
+
   it('should not repeat aliases or emails', async () => {
     const other = { ...USER, alias: 'other' };
     expect((await call('POST', '/users', USER)).status).toBe(400);
