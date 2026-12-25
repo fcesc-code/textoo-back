@@ -4,7 +4,7 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { UserDto } from '../../users/dtos/users.dtos';
 import { UsersRepository } from '../../users/repositories/users.repository';
 import { JWTPayload } from '../interfaces/auth.interfaces';
-import { SECRET } from '../secret';
+import { SECRET } from '../signature';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {

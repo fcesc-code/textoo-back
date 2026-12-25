@@ -2,7 +2,7 @@ import { createHmac } from 'crypto';
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { SECRET } from '../../auth/secret';
+import { SECRET } from '../../auth/signature';
 import { DB_USERS_COLLECTION } from './../../keys/BBDD.KEYS';
 
 export const ATTEMPTS = 'attempts';
