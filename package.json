@@ -95,10 +95,9 @@
     ],
     "coverageDirectory": "../coverage",
     "testEnvironment": "node",
-    "moduleNameMapper": {
-      "/keys/BBDD\\.KEYS$": "<rootDir>/../test/config/database",
-      "/keys/SECRET\\.KEY$": "<rootDir>/../test/config/jwt"
-    }
+    "setupFiles": [
+      "<rootDir>/../test/settings.ts"
+    ]
   },
   "main": "dist/src/index.js",
   "engines": {

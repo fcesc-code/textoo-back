@@ -5,7 +5,7 @@ import { ActivityDto, CommonActivityDto } from '../dtos/activities.dto';
 import { ActivityType } from '../dtos/activity.interfaces';
 import { SupportedLanguages } from './../../shared/interfaces/global.interfaces';
 import { MODELS } from '../models/activities.models';
-import { DB_ACTIVITIES_COLLECTION } from './../../keys/BBDD.KEYS';
+import { DB_ACTIVITIES_COLLECTION } from '../../shared/constants/collections';
 
 @Injectable()
 export class SharedActivitiesRepository {

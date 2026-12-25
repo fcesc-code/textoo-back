@@ -57,4 +57,17 @@ describe('api function', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ hello: 'world' });
   });
+
+  it('should load without the settings and say which ones it needs', async () => {
+    mockStart = jest.fn(async () => undefined);
+
+    const response = firstRequest();
+    expect(mockStart).not.toHaveBeenCalled();
+    await response;
+
+    const { __endpoint } = http.listeners('request')[0] as any;
+    expect(
+      __endpoint.secretEnvironmentVariables.map(({ key }) => key).sort(),
+    ).toEqual(['MONGODB_URI', 'SECRET_KEY']);
+  });
 });

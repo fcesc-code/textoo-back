@@ -7,7 +7,7 @@ import {
   SupportedLanguages,
   UserRoles,
 } from './../../shared/interfaces/global.interfaces';
-import { DB_USERS_COLLECTION } from './../../keys/BBDD.KEYS';
+import { DB_USERS_COLLECTION } from '../../shared/constants/collections';
 import * as bcrypt from 'bcrypt';
 
 export type PublicUser = Pick<UserDto, '_id' | 'alias' | 'avatar'>;

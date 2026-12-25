@@ -21,5 +21,11 @@
       "node",
       "jest"
     ]
-  }
+  },
+  "exclude": [
+    "node_modules",
+    "dist",
+    "keys",
+    "src/keys"
+  ]
 }
