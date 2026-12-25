@@ -37,12 +37,11 @@ export class BestOptionActivitiesRepository {
     activityId: string,
     changes: UpdateQuestionsActivityInput,
   ): Promise<BestOptionActivityDto> {
-    const data: BestOptionActivityDto =
-      await this.BestOptionActivityModel.findByIdAndUpdate(
-        { _id: activityId },
-        changes,
-        { returnDocument: 'after' },
-      ).exec();
-    return data;
+    // The document only accepts the fields of the schema, never operators.
+    const document =
+      await this.BestOptionActivityModel.findById(activityId).exec();
+    if (!document) return null;
+    document.set(changes);
+    return await document.save();
   }
 }

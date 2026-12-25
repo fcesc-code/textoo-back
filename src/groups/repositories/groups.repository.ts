@@ -44,12 +44,11 @@ export class GroupsRepository {
   }
 
   async update(groupId: string, changes: UpdateGroupInput): Promise<GroupDto> {
-    const data = await this.GroupModel.findByIdAndUpdate(
-      { _id: groupId },
-      changes,
-      { returnDocument: 'after' },
-    ).exec();
-    return data;
+    // The document only accepts the fields of the schema, never operators.
+    const document = await this.GroupModel.findById(groupId).exec();
+    if (!document) return null;
+    document.set(changes);
+    return await document.save();
   }
   async aliasAlreadyExist(group: Partial<GroupDto>): Promise<boolean> {
     const exists = await this.GroupModel.exists({ alias: group.alias }).exec();
