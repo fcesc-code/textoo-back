@@ -106,6 +106,7 @@ describe('API', () => {
     ['GET', `/users/${UNKNOWN}`],
     ['PUT', `/users/${UNKNOWN}`],
     ['DELETE', `/users/${UNKNOWN}`],
+    ['PUT', '/auth/password'],
     ['GET', '/groups/all'],
     ['GET', `/activities/${UNKNOWN}`],
     ['GET', `/records/${UNKNOWN}`],
@@ -154,14 +155,46 @@ describe('API', () => {
     expect((await login(PASSWORD)).status).toBe(201);
   });
 
-  it('should hash a new password', async () => {
-    await call('PUT', `/users/${userId}`, { password: 'new password' });
+  it('should change the password and close the other sessions', async () => {
+    const change = (currentPassword: string, password: string) =>
+      call('PUT', '/auth/password', { currentPassword, password });
+    const { status, body } = await change(PASSWORD, 'new password');
+    expect(status).toBe(200);
+    expect(Object.keys(body).sort()).toEqual(['accessToken', 'userId']);
     expect((await login(PASSWORD)).status).toBe(401);
     expect((await login('new password')).status).toBe(201);
-    // The session of before is closed, also for whoever had stolen it.
+    // The session of before is closed, and the new one is open.
     expect((await call('GET', `/users/${userId}`)).status).toBe(401);
-    token = (await login('new password')).body.accessToken;
-    await call('PUT', `/users/${userId}`, { password: PASSWORD });
+    token = body.accessToken;
+    expect((await call('GET', `/users/${userId}`)).status).toBe(200);
+    expect((await change('new password', PASSWORD)).status).toBe(200);
+    expect((await call('POST', '/auth', OTHER)).status).toBe(201);
+  });
+
+  it.each([
+    ['a wrong current one', { currentPassword: 'wrong' }, 403],
+    ['no current one', { currentPassword: undefined }, 400],
+    ['an operator', { currentPassword: { $ne: null } }, 400],
+    ['a short one', { password: 'short' }, 400],
+    ['a long one', { password: 'a'.repeat(73) }, 400],
+    ['the same one', { password: PASSWORD }, 400],
+  ])('should not change the password with %s', async (_, wrong, expected) => {
+    const passwords = { currentPassword: PASSWORD, password: 'new password' };
+    const answer = await call('PUT', '/auth/password', {
+      ...passwords,
+      ...wrong,
+    });
+    expect(answer.status).toBe(expected);
+    expect((await login(PASSWORD)).status).toBe(201);
+    expect((await call('GET', `/users/${userId}`)).status).toBe(200);
+  });
+
+  it('should change the password only at its own address', async () => {
+    const changes = { avatar: 'mine', password: 'new password' };
+    const { body } = await call('PUT', `/users/${userId}`, changes);
+    expect(body.user.avatar).toBe('mine');
+    expect((await login(PASSWORD)).status).toBe(201);
+    expect((await call('GET', `/users/${userId}`)).status).toBe(200);
   });
 
   it('should not reach the account of someone else', async () => {
@@ -253,6 +286,16 @@ describe('API', () => {
     expect((await attempt('wrong')).status).toBe(429);
     expect((await attempt(PASSWORD)).status).toBe(429);
     expect((await login(PASSWORD)).status).toBe(201);
+  });
+
+  it('should stop after too many wrong current passwords', async () => {
+    token = otherToken;
+    const attempt = (currentPassword: string) =>
+      call('PUT', '/auth/password', { currentPassword, password: 'new one!' });
+    for (let i = 0; i < 10; i++) {
+      expect((await attempt('wrong')).status).toBe(403);
+    }
+    expect((await attempt(PASSWORD)).status).toBe(429);
   });
 
   it('should change only the own groups and activities', async () => {
