@@ -105,7 +105,7 @@ describe('API', () => {
     ['GET', '/users/all'],
     ['GET', `/users/${UNKNOWN}`],
     ['PUT', `/users/${UNKNOWN}`],
-    ['DELETE', `/users/${UNKNOWN}`],
+    ['POST', '/account/delete'],
     ['PUT', '/auth/password'],
     ['GET', '/groups/all'],
     ['GET', `/activities/${UNKNOWN}`],
@@ -140,7 +140,9 @@ describe('API', () => {
       password: PASSWORD,
     });
     token = session.body.accessToken;
-    answers.push(await call('DELETE', `/users/${created.body.user._id}`));
+    answers.push(
+      await call('POST', '/account/delete', { currentPassword: PASSWORD }),
+    );
     for (const { status, body } of answers) {
       expect(status).toBeLessThan(300);
       expect(JSON.stringify(body)).not.toContain('password');
@@ -202,7 +204,7 @@ describe('API', () => {
     const changes = { password: 'my password' };
     expect((await call('GET', path)).status).toBe(403);
     expect((await call('PUT', path, changes)).status).toBe(403);
-    expect((await call('DELETE', path)).status).toBe(403);
+    expect((await call('DELETE', path)).status).toBe(404);
     expect((await call('POST', '/auth', OTHER)).status).toBe(201);
   });
 
@@ -455,5 +457,63 @@ describe('API', () => {
     );
     expect((await call('DELETE', path)).status).toBe(200);
     expect((await call('DELETE', path)).status).toBe(400);
+  });
+
+  it('should delete an account and keep the activities without an author', async () => {
+    const mine = token;
+    const LEAVER = { ...USER, alias: 'leaver', email: 'leaver@example.test' };
+    const created = await call('POST', '/users', LEAVER);
+    const leaverId = created.body.user._id;
+    token = (await call('POST', '/auth', LEAVER)).body.accessToken;
+    const leaving = token;
+    const theirs = (await call('POST', ACTIVITIES, BEST_OPTION)).body.activity;
+    await call('POST', '/records', { activitiesRecord: [] });
+    const users = [leaverId, userId];
+    const owned = await call('POST', '/groups', { alias: 'owned', users });
+    token = mine;
+    const other = (
+      await call('POST', SELECT_TEXT, { ...ACTIVITY, positions: POSITIONS })
+    ).body.activity;
+    const joined = await call('POST', '/groups', { alias: 'joined', users });
+    expect(owned.status + joined.status).toBe(402);
+
+    // Not without the right password: everything stays as it was.
+    token = leaving;
+    const remove = (body: any) => call('POST', '/account/delete', body);
+    expect((await remove({ currentPassword: 'wrong' })).status).toBe(403);
+    expect((await remove({})).status).toBe(400);
+    expect((await remove({ currentPassword: { $ne: 1 } })).status).toBe(400);
+    const path = `/activities/${theirs._id}`;
+    expect((await call('GET', path)).body.author).toBe(leaverId);
+
+    expect((await remove({ currentPassword: PASSWORD })).status).toBe(200);
+    expect((await call('GET', `/users/${leaverId}`)).status).toBe(401);
+    expect((await call('POST', '/auth', LEAVER)).status).toBe(401);
+
+    token = mine;
+    const { author, ...rest } = theirs;
+    const { body } = await call('GET', path);
+    expect(author).toBe(leaverId);
+    expect(body).toEqual(rest);
+    const own = `${ACTIVITIES}/${theirs._id}`;
+    expect((await call('PUT', own, { title: 'x' })).status).toBe(403);
+    expect((await call('DELETE', own)).status).toBe(403);
+    expect((await call('GET', `/activities/${other._id}`)).body.author).toBe(
+      userId,
+    );
+    const group = async ({
+      body: {
+        group: { _id },
+      },
+    }: any) => (await call('GET', `/groups/${_id}`)).body;
+    expect((await group(owned)).owner).toBeUndefined();
+    expect((await group(owned)).users).toEqual([userId]);
+    expect((await group(joined)).owner).toBe(userId);
+    expect((await group(joined)).users).toEqual([userId]);
+    const records = app.get(getConnectionToken('records'));
+    const [model] = Object.values<any>(records.models);
+    expect(await model.countDocuments({ _id: leaverId })).toBe(0);
+    // The alias and the email are free again.
+    expect((await call('POST', '/users', LEAVER)).status).toBe(201);
   });
 });

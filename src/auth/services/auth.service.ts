@@ -1,9 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 
 import { UsersRepository } from '../../users/repositories/users.repository';
 import { UserDto } from '../../users/dtos/users.dtos';
+import { AttemptsService } from '../../shared/attempts/attempts.service';
 import { JWTPayload } from '../interfaces/auth.interfaces';
 
 @Injectable()
@@ -11,6 +12,7 @@ export class AuthService {
   constructor(
     private usersDB: UsersRepository,
     private jwtService: JwtService,
+    private attempts: AttemptsService,
   ) {}
 
   async validateUser(
@@ -33,6 +35,20 @@ export class AuthService {
       userId: user._id.toString(),
       accessToken: accessToken,
     };
+  }
+
+  /** Before what cannot be done with the session alone. */
+  async checkCurrentPassword(
+    { _id, email }: UserDto,
+    password: string,
+  ): Promise<void> {
+    const limits = [{ of: ['password', String(_id)], max: 10, minutes: 15 }];
+    await this.attempts.add(limits);
+    // Not a 401: the session is right.
+    if (!(await this.validateUser(email, password))) {
+      throw new ForbiddenException('The current password is not correct');
+    }
+    await this.attempts.forgive(limits);
   }
 
   async changePassword({ _id, email }: UserDto, password: string) {

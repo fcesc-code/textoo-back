@@ -9,6 +9,7 @@ import {
   DB_RECORDS_COLLECTION,
 } from './shared/constants/collections';
 import { setting } from './shared/settings';
+import { AccountModule } from './account/account.module';
 import { ActivitiesModule } from './activities/activities.module';
 import { UsersModule } from './users/users.module';
 import { GroupsModule } from './groups/groups.module';
@@ -40,6 +41,7 @@ import { createValidationPipe } from './shared/validation/validation.pipe';
     ActivitiesModule,
     RecordsModule,
     AuthModule,
+    AccountModule,
   ],
   providers: [
     { provide: APP_PIPE, useFactory: createValidationPipe },

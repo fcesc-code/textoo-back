@@ -1,7 +1,6 @@
 import {
   Controller,
   Body,
-  Delete,
   Get,
   HttpStatus,
   Param,
@@ -76,26 +75,6 @@ export class UsersController {
     const data = await this.userDB.create(user);
     return res.status(HttpStatus.CREATED).json({
       message: 'User Successfully Created',
-      user: data,
-    });
-  }
-
-  @Delete('/:userId')
-  @ApiBearerAuth('access_token')
-  @UseGuards(AuthGuard('jwt'), OwnIdGuard('userId'))
-  async deleteUser(
-    @Res() res,
-    @Param('userId', ValidUserIdPipe) userId: string,
-  ): Promise<UserDto> {
-    // const idExists = await this.userDB.findById(userId);
-    // if (!idExists) {
-    //   return res.status(HttpStatus.BAD_REQUEST).json({
-    //     message: 'User does not exist',
-    //   });
-    // }
-    const data = await this.userDB.delete(userId);
-    return res.status(HttpStatus.OK).json({
-      message: 'User Successfully Deleted',
       user: data,
     });
   }

@@ -59,5 +59,6 @@ import { SharedActivitiesService } from './services/shared.activities.service';
     SharedActivitiesRepository,
     SharedActivitiesService,
   ],
+  exports: [SharedActivitiesRepository],
 })
 export class ActivitiesModule {}

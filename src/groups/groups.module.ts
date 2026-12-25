@@ -22,5 +22,6 @@ import { GroupSchema } from './schemas/groups.schemas';
   ],
   controllers: [GroupsController],
   providers: [GroupsRepository],
+  exports: [GroupsRepository],
 })
 export class GroupsModule {}

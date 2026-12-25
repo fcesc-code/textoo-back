@@ -2,7 +2,6 @@ import {
   Body,
   BadRequestException,
   Controller,
-  ForbiddenException,
   Post,
   Put,
   Req,
@@ -54,15 +53,7 @@ export class AuthController {
     @Req() { user },
     @Body() { currentPassword, password }: ChangePasswordDto,
   ): Promise<{ userId: string; accessToken: string }> {
-    const limits = [
-      { of: ['password', String(user._id)], max: 10, minutes: 15 },
-    ];
-    await this.attempts.add(limits);
-    // Not a 401: the session is right.
-    if (!(await this.authService.validateUser(user.email, currentPassword))) {
-      throw new ForbiddenException('The current password is not correct');
-    }
-    await this.attempts.forgive(limits);
+    await this.authService.checkCurrentPassword(user, currentPassword);
     if (password === currentPassword) {
       throw new BadRequestException('The new password is the current one');
     }
