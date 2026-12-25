@@ -26,6 +26,9 @@ export abstract class GroupDto extends NewGroupDto {
   @ApiProperty()
   readonly _id: Types.ObjectId;
 
+  @ApiProperty()
+  readonly owner?: string;
+
   constructor({
     _id,
     alias,

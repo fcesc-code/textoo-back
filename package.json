@@ -38,6 +38,7 @@
     "@nestjs/platform-express": "^12.7.6",
     "@nestjs/swagger": "^12.2.0",
     "bcrypt": "^6.0.0",
+    "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "express": "^5.3.0",
     "firebase-admin": "^14.7.0",

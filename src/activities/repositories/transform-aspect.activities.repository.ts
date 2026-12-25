@@ -3,10 +3,11 @@ import { Model } from 'mongoose';
 import { InjectModel } from '@nestjs/mongoose';
 import { SharedActivitiesService } from '../services/shared.activities.service';
 import { MODELS } from '../models/activities.models';
+import { TransformAspectActivityDto } from '../dtos/transform-aspect.activity.dto';
 import {
-  NewTransformAspectActivityDto,
-  TransformAspectActivityDto,
-} from '../dtos/transform-aspect.activity.dto';
+  CreateQuestionsActivityInput,
+  UpdateQuestionsActivityInput,
+} from '../dtos/activity-input.dtos';
 import { DB_ACTIVITIES_COLLECTION } from './../../keys/BBDD.KEYS';
 
 @Injectable()
@@ -18,7 +19,7 @@ export class TransformAspectActivitiesRepository {
   ) {}
 
   async create(
-    activity: NewTransformAspectActivityDto,
+    activity: CreateQuestionsActivityInput & { author: string },
   ): Promise<TransformAspectActivityDto> {
     const activityWithId = this.activitiesService.addId(activity);
     const data: TransformAspectActivityDto =
@@ -34,7 +35,7 @@ export class TransformAspectActivitiesRepository {
 
   async update(
     activityId: string,
-    changes: Partial<TransformAspectActivityDto>,
+    changes: UpdateQuestionsActivityInput,
   ): Promise<TransformAspectActivityDto> {
     const data: TransformAspectActivityDto =
       await this.TransformAspectActivityModel.findByIdAndUpdate(

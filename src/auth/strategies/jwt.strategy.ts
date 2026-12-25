@@ -4,7 +4,7 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { UserDto } from '../../users/dtos/users.dtos';
 import { UsersRepository } from '../../users/repositories/users.repository';
 import { JWTPayload } from '../interfaces/auth.interfaces';
-import SECRET_KEY from './../../keys/SECRET.KEY';
+import { SECRET } from '../secret';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -12,13 +12,13 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: SECRET_KEY,
+      secretOrKey: SECRET,
     });
   }
 
   async validate(payload: JWTPayload): Promise<UserDto> {
     const user = await this.usersDB.findById(payload._id);
-    if (!user) {
+    if (!user || payload.sessionVersion !== (user.sessionVersion ?? 0)) {
       throw new UnauthorizedException();
     }
     return user;

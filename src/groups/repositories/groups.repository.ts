@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { Model, Types } from 'mongoose';
 import { InjectModel } from '@nestjs/mongoose';
-import { NewGroupDto, GroupDto } from '../dtos/groups.dtos';
+import { GroupDto } from '../dtos/groups.dtos';
+import { CreateGroupInput, UpdateGroupInput } from '../dtos/group-input.dtos';
 import { DB_GROUPS_COLLECTION } from './../../keys/BBDD.KEYS';
 
 @Injectable()
@@ -21,20 +22,16 @@ export class GroupsRepository {
     return data;
   }
 
-  async create(group: NewGroupDto): Promise<GroupDto> {
-    const groupWithId: GroupDto = this.addId(group);
-    const data = await this.GroupModel.create(groupWithId);
+  async create(group: CreateGroupInput, owner: string): Promise<GroupDto> {
+    const data = await this.GroupModel.create({
+      ...group,
+      owner,
+      _id: new Types.ObjectId(),
+    });
     return data;
   }
 
-  addId(group: NewGroupDto): GroupDto {
-    const groupWithId: GroupDto = {
-      ...group,
-      _id: new Types.ObjectId(),
-    };
-    return groupWithId;
-  }
-  async exists(group: NewGroupDto): Promise<boolean> {
+  async exists(group: CreateGroupInput): Promise<boolean> {
     const aliasExists = await this.GroupModel.findOne({
       alias: group.alias,
     }).exec();
@@ -46,7 +43,7 @@ export class GroupsRepository {
     return data;
   }
 
-  async update(groupId: string, changes: Partial<GroupDto>): Promise<GroupDto> {
+  async update(groupId: string, changes: UpdateGroupInput): Promise<GroupDto> {
     const data = await this.GroupModel.findByIdAndUpdate(
       { _id: groupId },
       changes,

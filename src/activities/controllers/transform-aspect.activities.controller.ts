@@ -6,13 +6,16 @@ import {
   Param,
   Post,
   Put,
+  Req,
   Res,
   UseGuards,
 } from '@nestjs/common';
+import { TransformAspectActivityDto } from '../dtos/transform-aspect.activity.dto';
 import {
-  TransformAspectActivityDto,
-  NewTransformAspectActivityDto,
-} from '../dtos/transform-aspect.activity.dto';
+  CreateQuestionsActivityInput,
+  UpdateQuestionsActivityInput,
+} from '../dtos/activity-input.dtos';
+import { ActivityAuthorGuard } from '../guards/activity-author.guard';
 import { TransformAspectActivitiesRepository } from '../repositories/transform-aspect.activities.repository';
 import { SharedActivitiesRepository } from '../repositories/shared.activities.repository';
 import { MODELS } from '../models/activities.models';
@@ -28,11 +31,17 @@ export class TransformAspectActivitiesController {
   ) {}
 
   @Post()
+  @ApiBearerAuth('access_token')
+  @UseGuards(AuthGuard('jwt'))
   async createTransformAspectActivity(
+    @Req() req,
     @Res() res,
-    @Body() activity: NewTransformAspectActivityDto,
+    @Body() activity: CreateQuestionsActivityInput,
   ): Promise<TransformAspectActivityDto> {
-    const data = await this.activityDB.create(activity);
+    const data = await this.activityDB.create({
+      ...activity,
+      author: String(req.user._id),
+    });
     return res.status(HttpStatus.CREATED).json({
       message: 'TransformAspectActivity Successfully Created',
       activity: data,
@@ -41,7 +50,7 @@ export class TransformAspectActivitiesController {
 
   @Delete('/:activityId')
   @ApiBearerAuth('access_token')
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(AuthGuard('jwt'), ActivityAuthorGuard)
   async deleteTransformAspectActivity(
     @Res() res,
     @Param('activityId', ValidActivityIdPipe) activityId: string,
@@ -61,11 +70,11 @@ export class TransformAspectActivitiesController {
 
   @Put('/:activityId')
   @ApiBearerAuth('access_token')
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(AuthGuard('jwt'), ActivityAuthorGuard)
   async updateTransformAspectActivity(
     @Res() res,
     @Param('activityId', ValidActivityIdPipe) activityId: string,
-    @Body() changes: Partial<TransformAspectActivityDto>,
+    @Body() changes: UpdateQuestionsActivityInput,
   ): Promise<TransformAspectActivityDto> {
     const activityExists = await this.sharedActivitiesDB.findById(activityId);
     if (!activityExists) {

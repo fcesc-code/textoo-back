@@ -6,13 +6,16 @@ import {
   Param,
   Post,
   Put,
+  Req,
   Res,
   UseGuards,
 } from '@nestjs/common';
+import { BestOptionActivityDto } from '../dtos/best-option.activity.dto';
 import {
-  BestOptionActivityDto,
-  NewBestOptionActivityDto,
-} from '../dtos/best-option.activity.dto';
+  CreateQuestionsActivityInput,
+  UpdateQuestionsActivityInput,
+} from '../dtos/activity-input.dtos';
+import { ActivityAuthorGuard } from '../guards/activity-author.guard';
 import { BestOptionActivitiesRepository } from '../repositories/best-option.activities.repository';
 import { SharedActivitiesRepository } from '../repositories/shared.activities.repository';
 import { MODELS } from '../models/activities.models';
@@ -28,11 +31,17 @@ export class BestOptionActivitiesController {
   ) {}
 
   @Post()
+  @ApiBearerAuth('access_token')
+  @UseGuards(AuthGuard('jwt'))
   async createBestOptionActivity(
+    @Req() req,
     @Res() res,
-    @Body() activity: NewBestOptionActivityDto,
+    @Body() activity: CreateQuestionsActivityInput,
   ): Promise<BestOptionActivityDto> {
-    const data = await this.activityDB.create(activity);
+    const data = await this.activityDB.create({
+      ...activity,
+      author: String(req.user._id),
+    });
     return res.status(HttpStatus.CREATED).json({
       message: 'BestOptionActivity Successfully Created',
       activity: data,
@@ -41,7 +50,7 @@ export class BestOptionActivitiesController {
 
   @Delete('/:activityId')
   @ApiBearerAuth('access_token')
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(AuthGuard('jwt'), ActivityAuthorGuard)
   async deleteBestOptionActivity(
     @Res() res,
     @Param('activityId', ValidActivityIdPipe) activityId: string,
@@ -61,11 +70,11 @@ export class BestOptionActivitiesController {
 
   @Put('/:activityId')
   @ApiBearerAuth('access_token')
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(AuthGuard('jwt'), ActivityAuthorGuard)
   async updateBestOptionActivity(
     @Res() res,
     @Param('activityId', ValidActivityIdPipe) activityId: string,
-    @Body() changes: Partial<BestOptionActivityDto>,
+    @Body() changes: UpdateQuestionsActivityInput,
   ): Promise<BestOptionActivityDto> {
     const activityExists = await this.sharedActivitiesDB.findById(activityId);
     if (!activityExists) {

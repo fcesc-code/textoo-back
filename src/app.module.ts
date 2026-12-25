@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
 import {
@@ -16,6 +17,8 @@ import { UsersModule } from './users/users.module';
 import { GroupsModule } from './groups/groups.module';
 import { AuthModule } from './auth/auth.module';
 import { RecordsModule } from './records/records.module';
+import { DatabaseErrorFilter } from './shared/filters/database-error.filter';
+import { createValidationPipe } from './shared/validation/validation.pipe';
 
 @Module({
   imports: [
@@ -44,6 +47,10 @@ import { RecordsModule } from './records/records.module';
     ActivitiesModule,
     RecordsModule,
     AuthModule,
+  ],
+  providers: [
+    { provide: APP_PIPE, useFactory: createValidationPipe },
+    { provide: APP_FILTER, useClass: DatabaseErrorFilter },
   ],
 })
 export class AppModule {}

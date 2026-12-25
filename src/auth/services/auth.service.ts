@@ -23,7 +23,10 @@ export class AuthService {
 
   async generateAccessToken(email: string) {
     const user = await this.usersDB.findByEmail(email);
-    const payload: JWTPayload = { _id: user._id.toString() };
+    const payload: JWTPayload = {
+      _id: user._id.toString(),
+      sessionVersion: user.sessionVersion ?? 0,
+    };
     const accessToken: string = this.jwtService.sign(payload);
     return {
       userId: user._id.toString(),
