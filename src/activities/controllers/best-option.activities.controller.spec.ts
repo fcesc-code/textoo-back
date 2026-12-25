@@ -35,12 +35,17 @@ describe('BestOptionActivitiesController', () => {
     activities.create.mockResolvedValue(activity);
 
     const result: any = await controller.createBestOptionActivity(
+      { user: { _id: '1' } },
       res,
-      activity,
+      { ...activity, author: 'someone else' },
     );
 
     expect(res.status).toHaveBeenCalledWith(HttpStatus.CREATED);
     expect(result.activity).toBe(activity);
+    expect(activities.create).toHaveBeenCalledWith({
+      ...activity,
+      author: '1',
+    });
   });
 
   it('should not delete an activity that does not exist', async () => {

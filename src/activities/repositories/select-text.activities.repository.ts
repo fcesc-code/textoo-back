@@ -3,10 +3,11 @@ import { Model } from 'mongoose';
 import { InjectModel } from '@nestjs/mongoose';
 import { SharedActivitiesService } from '../services/shared.activities.service';
 import { MODELS } from '../models/activities.models';
+import { SelectTextActivityDto } from '../dtos/select-text-activity.dto';
 import {
-  NewSelectTextActivityDto,
-  SelectTextActivityDto,
-} from '../dtos/select-text-activity.dto';
+  CreatePositionsActivityInput,
+  UpdatePositionsActivityInput,
+} from '../dtos/activity-input.dtos';
 import { DB_ACTIVITIES_COLLECTION } from './../../keys/BBDD.KEYS';
 
 @Injectable()
@@ -18,7 +19,7 @@ export class SelectTextActivitiesRepository {
   ) {}
 
   async create(
-    activity: NewSelectTextActivityDto,
+    activity: CreatePositionsActivityInput & { author: string },
   ): Promise<SelectTextActivityDto> {
     const activityWithId = this.activitiesService.addId(activity);
     const data: SelectTextActivityDto =
@@ -34,14 +35,13 @@ export class SelectTextActivitiesRepository {
 
   async update(
     activityId: string,
-    changes: Partial<SelectTextActivityDto>,
+    changes: UpdatePositionsActivityInput,
   ): Promise<SelectTextActivityDto> {
-    const data: SelectTextActivityDto =
-      await this.SelectTextActivityModel.findByIdAndUpdate(
-        { _id: activityId },
-        changes,
-        { returnDocument: 'after' },
-      ).exec();
-    return data;
+    // The document only accepts the fields of the schema, never operators.
+    const document =
+      await this.SelectTextActivityModel.findById(activityId).exec();
+    if (!document) return null;
+    document.set(changes);
+    return await document.save();
   }
 }

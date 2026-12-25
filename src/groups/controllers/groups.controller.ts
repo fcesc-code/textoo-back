@@ -7,12 +7,15 @@ import {
   Param,
   Post,
   Put,
+  Req,
   Res,
   UseGuards,
   UsePipes,
 } from '@nestjs/common';
 import { DB_GROUPS_COLLECTION } from './../../keys/BBDD.KEYS';
-import { GroupConstructor, GroupDto } from '../dtos/groups.dtos';
+import { GroupDto } from '../dtos/groups.dtos';
+import { CreateGroupInput, UpdateGroupInput } from '../dtos/group-input.dtos';
+import { GroupOwnerGuard } from '../guards/group-owner.guard';
 import { GroupsRepository } from '../repositories/groups.repository';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiBearerAuth } from '@nestjs/swagger';
@@ -48,10 +51,13 @@ export class GroupsController {
   }
 
   @Post()
+  @ApiBearerAuth('access_token')
+  @UseGuards(AuthGuard('jwt'))
   @UsePipes(ExistGroupAliasPipe)
   async createGroup(
+    @Req() req,
     @Res() res,
-    @Body() group: GroupConstructor,
+    @Body() group: CreateGroupInput,
   ): Promise<GroupDto> {
     const groupExists = await this.groupDB.exists(group);
     if (groupExists) {
@@ -59,7 +65,7 @@ export class GroupsController {
         message: 'Group already exists',
       });
     }
-    const data = await this.groupDB.create(group);
+    const data = await this.groupDB.create(group, String(req.user._id));
     return res.status(HttpStatus.CREATED).json({
       message: 'Group Successfully Created',
       group: data,
@@ -68,7 +74,7 @@ export class GroupsController {
 
   @Delete('/:groupId')
   @ApiBearerAuth('access_token')
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(AuthGuard('jwt'), GroupOwnerGuard)
   async deleteGroup(
     @Res() res,
     @Param('groupId', ValidGroupIdPipe) groupId: string,
@@ -88,11 +94,11 @@ export class GroupsController {
 
   @Put('/:groupId')
   @ApiBearerAuth('access_token')
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(AuthGuard('jwt'), GroupOwnerGuard)
   async updateGroup(
     @Res() res,
     @Param('groupId', ValidGroupIdPipe) groupId: string,
-    @Body() changes: Partial<GroupDto>,
+    @Body() changes: UpdateGroupInput,
   ): Promise<GroupDto> {
     // const groupExists = await this.groupDB.findById(groupId);
     // if (!groupExists) {

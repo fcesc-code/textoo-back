@@ -7,22 +7,26 @@ import {
   Param,
   Post,
   Put,
+  Req,
   Res,
   UseGuards,
 } from '@nestjs/common';
 import { DB_RECORDS_COLLECTION } from './../../keys/BBDD.KEYS';
-import { RecordConstructor, RecordDto } from '../dtos/records.dtos';
+import { RecordDto } from '../dtos/records.dtos';
+import { RecordInput } from '../dtos/record-input.dto';
 import { RecordsRepository } from '../repositories/records.repository';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiBearerAuth } from '@nestjs/swagger';
+import { OwnIdGuard } from '../../auth/guards/own-id.guard';
 
+/** The record of a user has the same id as the user. */
 @Controller(DB_RECORDS_COLLECTION)
 export class RecordsController {
   constructor(private recordDB: RecordsRepository) {}
 
   @Get('/:recordId')
   @ApiBearerAuth('access_token')
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(AuthGuard('jwt'), OwnIdGuard('recordId'))
   async getRecord(
     @Res() res,
     @Param('recordId') recordId: string,
@@ -38,7 +42,7 @@ export class RecordsController {
 
   @Get('/:recordId/:activityId')
   @ApiBearerAuth('access_token')
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(AuthGuard('jwt'), OwnIdGuard('recordId'))
   async getRecordsOfActivity(
     @Res() res,
     @Param('recordId') recordId: string,
@@ -58,7 +62,7 @@ export class RecordsController {
 
   @Get('/:recordId/:language')
   @ApiBearerAuth('access_token')
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(AuthGuard('jwt'), OwnIdGuard('recordId'))
   async getRecordsOfLanguage(
     @Res() res,
     @Param('recordId') recordId: string,
@@ -74,17 +78,23 @@ export class RecordsController {
   }
 
   @Post()
+  @ApiBearerAuth('access_token')
+  @UseGuards(AuthGuard('jwt'))
   async createRecord(
+    @Req() req,
     @Res() res,
-    @Body() record: RecordConstructor,
+    @Body() record: RecordInput,
   ): Promise<RecordDto> {
-    const recordExists = await this.recordDB.findById(String(record._id));
+    const recordExists = await this.recordDB.findById(String(req.user._id));
     if (recordExists) {
       return res.status(HttpStatus.BAD_REQUEST).json({
         message: 'Record already exists',
       });
     }
-    const data = await this.recordDB.create(record);
+    const data = await this.recordDB.create({
+      ...record,
+      _id: req.user._id,
+    });
     return res.status(HttpStatus.CREATED).json({
       message: 'Record Successfully Created',
       record: data,
@@ -93,7 +103,7 @@ export class RecordsController {
 
   @Delete('/:recordId')
   @ApiBearerAuth('access_token')
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(AuthGuard('jwt'), OwnIdGuard('recordId'))
   async deleteRecord(
     @Res() res,
     @Param('recordId') recordId: string,
@@ -113,11 +123,11 @@ export class RecordsController {
 
   @Put('/:recordId')
   @ApiBearerAuth('access_token')
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(AuthGuard('jwt'), OwnIdGuard('recordId'))
   async updateRecord(
     @Res() res,
     @Param('recordId') recordId: string,
-    @Body() changes: Partial<RecordDto>,
+    @Body() changes: RecordInput,
   ): Promise<RecordDto> {
     const recordExists = await this.recordDB.findById(recordId);
     if (!recordExists) {

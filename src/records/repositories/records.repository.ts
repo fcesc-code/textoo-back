@@ -60,11 +60,10 @@ export class RecordsRepository {
     recordId: string,
     changes: Partial<RecordDto>,
   ): Promise<RecordDto> {
-    const data = await this.RecordModel.findByIdAndUpdate(
-      { _id: recordId },
-      changes,
-      { returnDocument: 'after' },
-    ).exec();
-    return data;
+    // The document only accepts the fields of the schema, never operators.
+    const document = await this.RecordModel.findById(recordId).exec();
+    if (!document) return null;
+    document.set(changes);
+    return await document.save();
   }
 }

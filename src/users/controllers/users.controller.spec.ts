@@ -2,6 +2,7 @@ import { HttpStatus } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { UsersController } from './users.controller';
 import { UsersRepository } from '../repositories/users.repository';
+import { AttemptsService } from '../../shared/attempts/attempts.service';
 
 const mockResponse = () => ({
   status: jest.fn().mockReturnThis(),
@@ -21,7 +22,10 @@ describe('UsersController', () => {
     jest.resetAllMocks();
     const module = await Test.createTestingModule({
       controllers: [UsersController],
-      providers: [{ provide: UsersRepository, useValue: usersRepository }],
+      providers: [
+        { provide: UsersRepository, useValue: usersRepository },
+        { provide: AttemptsService, useValue: { add: jest.fn() } },
+      ],
     }).compile();
 
     controller = module.get<UsersController>(UsersController);

@@ -6,13 +6,16 @@ import {
   Param,
   Post,
   Put,
+  Req,
   Res,
   UseGuards,
 } from '@nestjs/common';
+import { SelectTextActivityDto } from '../dtos/select-text-activity.dto';
 import {
-  SelectTextActivityDto,
-  NewSelectTextActivityDto,
-} from '../dtos/select-text-activity.dto';
+  CreatePositionsActivityInput,
+  UpdatePositionsActivityInput,
+} from '../dtos/activity-input.dtos';
+import { ActivityAuthorGuard } from '../guards/activity-author.guard';
 import { SelectTextActivitiesRepository } from '../repositories/select-text.activities.repository';
 import { SharedActivitiesRepository } from '../repositories/shared.activities.repository';
 import { MODELS } from '../models/activities.models';
@@ -28,11 +31,17 @@ export class SelectTextActivitiesController {
   ) {}
 
   @Post()
+  @ApiBearerAuth('access_token')
+  @UseGuards(AuthGuard('jwt'))
   async createSelectTextActivity(
+    @Req() req,
     @Res() res,
-    @Body() activity: NewSelectTextActivityDto,
+    @Body() activity: CreatePositionsActivityInput,
   ): Promise<SelectTextActivityDto> {
-    const data = await this.activityDB.create(activity);
+    const data = await this.activityDB.create({
+      ...activity,
+      author: String(req.user._id),
+    });
     return res.status(HttpStatus.CREATED).json({
       message: 'SelectTextActivity Successfully Created',
       activity: data,
@@ -41,7 +50,7 @@ export class SelectTextActivitiesController {
 
   @Delete('/:activityId')
   @ApiBearerAuth('access_token')
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(AuthGuard('jwt'), ActivityAuthorGuard)
   async deleteSelectTextActivity(
     @Res() res,
     @Param('activityId', ValidActivityIdPipe) activityId: string,
@@ -61,11 +70,11 @@ export class SelectTextActivitiesController {
 
   @Put('/:activityId')
   @ApiBearerAuth('access_token')
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(AuthGuard('jwt'), ActivityAuthorGuard)
   async updateSelectTextActivity(
     @Res() res,
     @Param('activityId', ValidActivityIdPipe) activityId: string,
-    @Body() changes: Partial<SelectTextActivityDto>,
+    @Body() changes: UpdatePositionsActivityInput,
   ): Promise<SelectTextActivityDto> {
     const activityExists = await this.sharedActivitiesDB.findById(activityId);
     if (!activityExists) {

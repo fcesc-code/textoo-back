@@ -2,8 +2,15 @@ import { Injectable } from '@nestjs/common';
 import { Model, Types } from 'mongoose';
 import { InjectModel } from '@nestjs/mongoose';
 import { NewUserDto, UserDto } from '../dtos/users.dtos';
+import { CreateUserInput, UpdateUserInput } from '../dtos/user-input.dtos';
+import {
+  SupportedLanguages,
+  UserRoles,
+} from './../../shared/interfaces/global.interfaces';
 import { DB_USERS_COLLECTION } from './../../keys/BBDD.KEYS';
 import * as bcrypt from 'bcrypt';
+
+export type PublicUser = Pick<UserDto, '_id' | 'alias' | 'avatar'>;
 
 @Injectable()
 export class UsersRepository {
@@ -12,8 +19,12 @@ export class UsersRepository {
     private UserModel: Model<UserDto>,
   ) {}
 
-  async findAll(): Promise<UserDto[]> {
-    const data = await this.UserModel.find().exec();
+  /** Only what is needed to choose someone, never the emails. */
+  async findAll(): Promise<PublicUser[]> {
+    const data = await this.UserModel.find()
+      .select('alias avatar')
+      .lean<PublicUser[]>()
+      .exec();
     return data;
   }
 
@@ -27,8 +38,14 @@ export class UsersRepository {
     return data;
   }
 
-  async create(user: NewUserDto): Promise<UserDto> {
-    const userWithId: UserDto = this.addId(user);
+  async create(user: CreateUserInput): Promise<UserDto> {
+    const userWithId: UserDto = this.addId({
+      activeGroups: [],
+      likedActivities: [],
+      preferences: { language: SupportedLanguages.CA },
+      ...user,
+      roles: [UserRoles.learner],
+    });
     const hashedUser: UserDto = {
       ...userWithId,
       password: await this.hashPassword(userWithId.password),
@@ -56,15 +73,18 @@ export class UsersRepository {
     return data;
   }
 
-  async update(userId: string, changes: Partial<UserDto>): Promise<UserDto> {
-    // The profile form sends an empty password when it does not change.
-    const { password, ...values } = changes;
-    if (password) {
-      values['password'] = await this.hashPassword(String(password));
-    }
+  async update(userId: string, changes: UpdateUserInput): Promise<UserDto> {
+    const { password, ...others } = changes;
+    const values: Record<string, unknown> = Object.fromEntries(
+      Object.entries(others).filter(([, value]) => value != null),
+    );
     // The document only accepts the fields of the schema, never operators.
     const user = await this.UserModel.findById(userId).exec();
     if (!user) return null;
+    if (password) {
+      values.password = await this.hashPassword(password);
+      values.sessionVersion = (user.sessionVersion ?? 0) + 1;
+    }
     user.set(values);
     const data = await user.save();
     return data;

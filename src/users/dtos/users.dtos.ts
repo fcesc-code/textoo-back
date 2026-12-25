@@ -53,6 +53,8 @@ export class UserDto extends NewUserDto {
   @ApiProperty()
   readonly _id: Types.ObjectId;
 
+  readonly sessionVersion?: number;
+
   constructor({
     _id,
     alias,
