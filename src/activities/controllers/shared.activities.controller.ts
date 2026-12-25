@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  NotFoundException,
   Param,
   Res,
   HttpStatus,
@@ -31,11 +32,7 @@ export class SharedActivitiesController {
     @Param('activityId', ValidActivityIdPipe) activityId: string,
   ): Promise<ActivityDto> {
     const data = await this.activityDB.findById(activityId);
-    // if (!data) {
-    //   return res.status(HttpStatus.NOT_FOUND).json({
-    //     message: 'Activity not found',
-    //   });
-    // }
+    if (!data) throw new NotFoundException('Activity not found');
     return res.status(HttpStatus.OK).json(data);
   }
 

@@ -14,7 +14,7 @@ export class ActivityAuthorGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const { user, params } = context.switchToHttp().getRequest();
     const activity = await this.activitiesDB.findById(params.activityId);
-    // The controller answers when the activity does not exist.
+    // The controller answers 404 when the activity does not exist.
     if (activity && activity.author !== String(user._id)) {
       throw new ForbiddenException();
     }

@@ -27,14 +27,30 @@ describe('API', () => {
   };
   const OTHER = { ...USER, alias: 'berta', email: 'berta@example.test' };
   const ACTIVITY = {
-    type: 'best_option',
     title: 'A title',
     language: 'ca',
-    text: 'text',
+    text: '<p>One two three</p>',
     keywords: ['cats'],
-    questions: [],
+    scores: { scorePerQuestion: 5, timeToComplete: 0 },
   };
-  const ACTIVITIES = '/activities/select-text-activities';
+  const QUESTIONS = [
+    {
+      id: '1',
+      position: 6,
+      options: [
+        { text: 'a', correct: true, index: 1 },
+        { text: 'b', correct: false, index: 2 },
+      ],
+    },
+  ];
+  const POSITIONS = [{ start: 3, end: 6, index: 1 }];
+  const SOLUTIONS = [
+    { start: 3, end: 6, providedText: 'One', validSolutions: ['1'] },
+  ];
+  const BEST_OPTION = { ...ACTIVITY, questions: QUESTIONS };
+  const ACTIVITIES = '/activities/best-option-activities';
+  const SELECT_TEXT = '/activities/select-text-activities';
+  const TRANSFORM_ASPECT = '/activities/transform-aspect-activities';
   const UNKNOWN = 'a'.repeat(24);
 
   const call = async (method: string, path: string, body?: any) => {
@@ -95,7 +111,9 @@ describe('API', () => {
     ['GET', `/records/${UNKNOWN}`],
     ['POST', '/groups'],
     ['POST', '/records'],
+    ['POST', '/activities/best-option-activities'],
     ['POST', '/activities/select-text-activities'],
+    ['POST', '/activities/transform-aspect-activities'],
   ])('should ask for a session in %s %s', async (method, path) => {
     token = '';
     expect(
@@ -242,7 +260,7 @@ describe('API', () => {
     token = otherToken;
     const group = await call('POST', '/groups', { alias: 'g2', owner: userId });
     const activity = await call('POST', ACTIVITIES, {
-      ...ACTIVITY,
+      ...BEST_OPTION,
       author: userId,
     });
     expect(group.body.group.owner).toBe(otherId);
@@ -297,9 +315,74 @@ describe('API', () => {
     expect((await call('GET', '/groups/all')).body.length).toBe(0);
   });
 
+  it.each([
+    [ACTIVITIES, 'best_option', { questions: QUESTIONS }],
+    [SELECT_TEXT, 'select_text', { positions: POSITIONS }],
+    [TRANSFORM_ASPECT, 'transform_aspect', { questions: SOLUTIONS }],
+  ])('should keep what is of its type in %s', async (root, type, own) => {
+    const sent = { ...ACTIVITY, ...own, type: 'order_elements' };
+    const created = await call('POST', root, sent);
+    expect(created.status).toBe(201);
+    const { _id, timestamps } = created.body.activity;
+
+    const changed = await call('PUT', `${root}/${_id}`, own);
+    expect(changed.status).toBe(200);
+    const { body } = await call('GET', `/activities/${_id}`);
+    expect(body).toMatchObject({ ...ACTIVITY, ...own, type, author: userId });
+    expect(body.timestamps.created).toBe(timestamps.created);
+    expect(body.timestamps.modified > timestamps.modified).toBe(true);
+
+    // The other addresses do not know it.
+    for (const other of [ACTIVITIES, SELECT_TEXT, TRANSFORM_ASPECT]) {
+      if (other === root) continue;
+      const path = `${other}/${_id}`;
+      expect((await call('PUT', path, { title: 'x' })).status).toBe(404);
+      expect((await call('DELETE', path)).status).toBe(404);
+    }
+    expect((await call('DELETE', `${root}/${_id}`)).status).toBe(200);
+    expect((await call('GET', `/activities/${_id}`)).status).toBe(404);
+  });
+
+  it('should refuse an activity that could not be played', async () => {
+    const [question] = QUESTIONS;
+    const wrong = [
+      { questions: [] },
+      { questions: undefined },
+      { questions: [{ ...question, position: 500 }] },
+      { questions: [{ ...question, position: 1 }] },
+      { questions: [{ ...question, position: '6' }] },
+      { questions: [{ ...question, options: [] }] },
+      { questions: [{ ...question, options: [{ text: 'a' }] }] },
+      { scores: { scorePerQuestion: 'five', timeToComplete: 0 } },
+      { text: '' },
+    ];
+    for (const changes of wrong) {
+      const sent = { ...BEST_OPTION, ...changes };
+      expect((await call('POST', ACTIVITIES, sent)).status).toBe(400);
+    }
+    expect((await call('GET', '/activities/all')).body).toEqual([]);
+  });
+
+  it('should not leave a question out of the text after a change', async () => {
+    const created = await call('POST', ACTIVITIES, BEST_OPTION);
+    const { _id } = created.body.activity;
+    const path = `${ACTIVITIES}/${_id}`;
+    for (const changes of [
+      { text: 'One' },
+      { text: null },
+      { questions: null },
+      { questions: [] },
+    ]) {
+      expect((await call('PUT', path, changes)).status).toBe(400);
+    }
+    const { body } = await call('GET', `/activities/${_id}`);
+    expect(body.text).toBe(ACTIVITY.text);
+    expect((await call('DELETE', path)).status).toBe(200);
+  });
+
   it('should find, change and delete activities', async () => {
     const root = ACTIVITIES;
-    const created = await call('POST', root, ACTIVITY);
+    const created = await call('POST', root, BEST_OPTION);
     expect(created.status).toBe(201);
     const id = created.body.activity._id;
     const titles = async (path: string) =>

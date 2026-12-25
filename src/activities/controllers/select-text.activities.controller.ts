@@ -3,6 +3,7 @@ import {
   HttpStatus,
   Body,
   Delete,
+  NotFoundException,
   Param,
   Post,
   Put,
@@ -12,12 +13,11 @@ import {
 } from '@nestjs/common';
 import { SelectTextActivityDto } from '../dtos/select-text-activity.dto';
 import {
-  CreatePositionsActivityInput,
-  UpdatePositionsActivityInput,
+  CreateSelectTextInput,
+  UpdateSelectTextInput,
 } from '../dtos/activity-input.dtos';
 import { ActivityAuthorGuard } from '../guards/activity-author.guard';
 import { SelectTextActivitiesRepository } from '../repositories/select-text.activities.repository';
-import { SharedActivitiesRepository } from '../repositories/shared.activities.repository';
 import { MODELS } from '../models/activities.models';
 import { ValidActivityIdPipe } from '../pipes/valid-id-activity.pipe';
 import { ApiBearerAuth } from '@nestjs/swagger';
@@ -25,10 +25,7 @@ import { AuthGuard } from '@nestjs/passport';
 
 @Controller(`${MODELS.root}/${MODELS.selectText}`)
 export class SelectTextActivitiesController {
-  constructor(
-    private activityDB: SelectTextActivitiesRepository,
-    private sharedActivitiesDB: SharedActivitiesRepository,
-  ) {}
+  constructor(private activityDB: SelectTextActivitiesRepository) {}
 
   @Post()
   @ApiBearerAuth('access_token')
@@ -36,7 +33,7 @@ export class SelectTextActivitiesController {
   async createSelectTextActivity(
     @Req() req,
     @Res() res,
-    @Body() activity: CreatePositionsActivityInput,
+    @Body() activity: CreateSelectTextInput,
   ): Promise<SelectTextActivityDto> {
     const data = await this.activityDB.create({
       ...activity,
@@ -55,13 +52,8 @@ export class SelectTextActivitiesController {
     @Res() res,
     @Param('activityId', ValidActivityIdPipe) activityId: string,
   ): Promise<SelectTextActivityDto> {
-    const idExists = await this.sharedActivitiesDB.findById(activityId);
-    if (!idExists) {
-      return res.status(HttpStatus.BAD_REQUEST).json({
-        message: 'SelectTextActivity does not exist',
-      });
-    }
     const data = await this.activityDB.delete(activityId);
+    if (!data) throw new NotFoundException('Activity not found');
     return res.status(HttpStatus.OK).json({
       message: 'SelectTextActivity Successfully Deleted',
       activity: data,
@@ -74,15 +66,10 @@ export class SelectTextActivitiesController {
   async updateSelectTextActivity(
     @Res() res,
     @Param('activityId', ValidActivityIdPipe) activityId: string,
-    @Body() changes: UpdatePositionsActivityInput,
+    @Body() changes: UpdateSelectTextInput,
   ): Promise<SelectTextActivityDto> {
-    const activityExists = await this.sharedActivitiesDB.findById(activityId);
-    if (!activityExists) {
-      return res.status(HttpStatus.BAD_REQUEST).json({
-        message: 'SelectTextActivity does not exist',
-      });
-    }
     const data = await this.activityDB.update(activityId, changes);
+    if (!data) throw new NotFoundException('Activity not found');
     return res.status(HttpStatus.OK).json({
       message: 'SelectTextActivity Successfully Updated',
       activity: data,
