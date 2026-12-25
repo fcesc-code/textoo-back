@@ -11,7 +11,8 @@
       "keys",
       ".env*",
       ".secret*",
-      "*.log"
+      "*.log",
+      "gha-creds-*.json"
     ]
   }
 }

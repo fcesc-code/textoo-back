@@ -38,3 +38,40 @@ jobs:
       - run: npm run build
       - name: Load the function without the settings, as a deployment does
         run: node -e "if (!require('./dist/src/index.js').api) process.exit(1)"
+
+  deploy:
+    name: Deploy
+    needs: check
+    # Without the permission of Google there is nothing to do.
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      github.event_name == 'push' &&
+      vars.GOOGLE_IDENTITY_PROVIDER != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: https://europe-west1-textoo-backend.cloudfunctions.net/api/activities/all
+    permissions:
+      contents: read
+      # Google trusts this workflow by its identity: there is no key to keep.
+      id-token: write
+    env:
+      FIREBASE_TOOLS: firebase-tools@15.40.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      # Before the credentials, so that the installations can not use them.
+      - run: npm ci
+      - run: npm install --global --ignore-scripts "$FIREBASE_TOOLS"
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.GOOGLE_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GOOGLE_SERVICE_ACCOUNT }}
+      - run: firebase deploy --only functions --project textoo-backend --non-interactive
+      - run: node scripts/check-api.mjs https://europe-west1-textoo-backend.cloudfunctions.net/api
