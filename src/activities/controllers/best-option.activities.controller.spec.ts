@@ -1,4 +1,4 @@
-import { HttpStatus } from '@nestjs/common';
+import { HttpStatus, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { BestOptionActivitiesController } from './best-option.activities.controller';
 import { BestOptionActivitiesRepository } from '../repositories/best-option.activities.repository';
@@ -49,12 +49,10 @@ describe('BestOptionActivitiesController', () => {
   });
 
   it('should not delete an activity that does not exist', async () => {
-    const res = mockResponse();
-    sharedActivities.findById.mockResolvedValue(null);
+    activities.delete.mockResolvedValue(null);
 
-    await controller.deleteBestOptionActivity(res, '1');
-
-    expect(res.status).toHaveBeenCalledWith(HttpStatus.BAD_REQUEST);
-    expect(activities.delete).not.toHaveBeenCalled();
+    await expect(
+      controller.deleteBestOptionActivity(mockResponse(), '1'),
+    ).rejects.toThrow(NotFoundException);
   });
 });

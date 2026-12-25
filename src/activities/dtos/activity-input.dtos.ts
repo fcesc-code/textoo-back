@@ -1,27 +1,160 @@
 import { ApiProperty, PartialType } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayNotEmpty,
   IsArray,
+  IsBoolean,
+  IsDefined,
   IsEnum,
+  IsInt,
   IsObject,
   IsOptional,
   IsString,
   Length,
+  Max,
   MaxLength,
+  Min,
+  ValidateNested,
 } from 'class-validator';
 import { SupportedLanguages } from './../../shared/interfaces/global.interfaces';
-import { ActivityType, Font, Score, Timestamps } from './activity.interfaces';
 
-/** The author is not here: it is always who has the session. */
+const MAX_TEXT = 100_000;
+
+class ScoresInput {
+  @ApiProperty()
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  scorePerQuestion: number;
+
+  /** In minutes. There is no limit when it is 0. */
+  @ApiProperty()
+  @IsInt()
+  @Min(0)
+  @Max(1440)
+  timeToComplete: number;
+}
+
+/** Where the text comes from. */
+class FontInput {
+  @ApiProperty()
+  @IsOptional()
+  @IsBoolean()
+  display: boolean;
+
+  @ApiProperty()
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  author: string;
+
+  @ApiProperty()
+  @IsOptional()
+  @IsInt()
+  year: number;
+
+  @ApiProperty()
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  work: string;
+
+  @ApiProperty()
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  reference: string;
+}
+
+class OptionInput {
+  @ApiProperty()
+  @IsString()
+  @Length(1, 500)
+  text: string;
+
+  @ApiProperty()
+  @IsBoolean()
+  correct: boolean;
+
+  @ApiProperty()
+  @IsInt()
+  @Min(0)
+  index: number;
+}
+
+class BestOptionQuestionInput {
+  @ApiProperty()
+  @IsString()
+  @Length(1, 50)
+  id: string;
+
+  @ApiProperty()
+  @IsInt()
+  @Min(0)
+  position: number;
+
+  @ApiProperty({ type: [OptionInput] })
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(20)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => OptionInput)
+  options: OptionInput[];
+}
+
+class PositionInput {
+  @ApiProperty()
+  @IsInt()
+  @Min(0)
+  start: number;
+
+  @ApiProperty()
+  @IsInt()
+  @Min(0)
+  end: number;
+
+  @ApiProperty()
+  @IsInt()
+  @Min(0)
+  index: number;
+}
+
+class TransformAspectQuestionInput {
+  @ApiProperty()
+  @IsInt()
+  @Min(0)
+  start: number;
+
+  @ApiProperty()
+  @IsInt()
+  @Min(0)
+  end: number;
+
+  @ApiProperty()
+  @IsString()
+  @MaxLength(1000)
+  providedText: string;
+
+  @ApiProperty()
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(50)
+  @IsString({ each: true })
+  @Length(1, 1000, { each: true })
+  validSolutions: string[];
+}
+
+/**
+ * The author, the type and the dates are not here: the author is always who
+ * has the session, the type is the one of the address, and the API sets dates.
+ */
 class ActivityInput {
   @ApiProperty()
   @IsString()
   @Length(1, 200)
   title: string;
-
-  @ApiProperty({ enum: ActivityType })
-  @IsEnum(ActivityType)
-  type: ActivityType;
 
   @ApiProperty({ enum: SupportedLanguages })
   @IsEnum(SupportedLanguages)
@@ -29,7 +162,7 @@ class ActivityInput {
 
   @ApiProperty()
   @IsString()
-  @MaxLength(100_000)
+  @Length(1, MAX_TEXT)
   text: string;
 
   @ApiProperty()
@@ -38,20 +171,19 @@ class ActivityInput {
   @MaxLength(1000)
   task: string;
 
-  @ApiProperty()
-  @IsOptional()
+  @ApiProperty({ type: ScoresInput })
+  @IsDefined()
   @IsObject()
-  scores: Score;
+  @ValidateNested()
+  @Type(() => ScoresInput)
+  scores: ScoresInput;
 
-  @ApiProperty()
+  @ApiProperty({ type: FontInput })
   @IsOptional()
   @IsObject()
-  timestamps: Timestamps;
-
-  @ApiProperty()
-  @IsOptional()
-  @IsObject()
-  font: Font;
+  @ValidateNested()
+  @Type(() => FontInput)
+  font: FontInput;
 
   @ApiProperty()
   @IsOptional()
@@ -61,26 +193,43 @@ class ActivityInput {
   keywords: string[];
 }
 
-export class CreateQuestionsActivityInput extends ActivityInput {
-  @ApiProperty()
+export class CreateBestOptionInput extends ActivityInput {
+  @ApiProperty({ type: [BestOptionQuestionInput] })
   @IsArray()
+  @ArrayNotEmpty()
   @ArrayMaxSize(500)
   @IsObject({ each: true })
-  questions: any[];
+  @ValidateNested({ each: true })
+  @Type(() => BestOptionQuestionInput)
+  questions: BestOptionQuestionInput[];
 }
 
-export class UpdateQuestionsActivityInput extends PartialType(
-  CreateQuestionsActivityInput,
-) {}
+export class UpdateBestOptionInput extends PartialType(CreateBestOptionInput) {}
 
-export class CreatePositionsActivityInput extends ActivityInput {
-  @ApiProperty()
+export class CreateSelectTextInput extends ActivityInput {
+  @ApiProperty({ type: [PositionInput] })
   @IsArray()
+  @ArrayNotEmpty()
   @ArrayMaxSize(500)
   @IsObject({ each: true })
-  positions: any[];
+  @ValidateNested({ each: true })
+  @Type(() => PositionInput)
+  positions: PositionInput[];
 }
 
-export class UpdatePositionsActivityInput extends PartialType(
-  CreatePositionsActivityInput,
+export class UpdateSelectTextInput extends PartialType(CreateSelectTextInput) {}
+
+export class CreateTransformAspectInput extends ActivityInput {
+  @ApiProperty({ type: [TransformAspectQuestionInput] })
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(500)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => TransformAspectQuestionInput)
+  questions: TransformAspectQuestionInput[];
+}
+
+export class UpdateTransformAspectInput extends PartialType(
+  CreateTransformAspectInput,
 ) {}

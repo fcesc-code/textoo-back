@@ -3,6 +3,7 @@ import {
   HttpStatus,
   Body,
   Delete,
+  NotFoundException,
   Param,
   Post,
   Put,
@@ -12,23 +13,19 @@ import {
 } from '@nestjs/common';
 import { TransformAspectActivityDto } from '../dtos/transform-aspect.activity.dto';
 import {
-  CreateQuestionsActivityInput,
-  UpdateQuestionsActivityInput,
+  CreateTransformAspectInput,
+  UpdateTransformAspectInput,
 } from '../dtos/activity-input.dtos';
 import { ActivityAuthorGuard } from '../guards/activity-author.guard';
 import { TransformAspectActivitiesRepository } from '../repositories/transform-aspect.activities.repository';
-import { SharedActivitiesRepository } from '../repositories/shared.activities.repository';
 import { MODELS } from '../models/activities.models';
 import { ValidActivityIdPipe } from '../pipes/valid-id-activity.pipe';
 import { ApiBearerAuth } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
 
-@Controller(`${MODELS.root}/${MODELS.selectText}`)
+@Controller(`${MODELS.root}/${MODELS.transformAspect}`)
 export class TransformAspectActivitiesController {
-  constructor(
-    private activityDB: TransformAspectActivitiesRepository,
-    private sharedActivitiesDB: SharedActivitiesRepository,
-  ) {}
+  constructor(private activityDB: TransformAspectActivitiesRepository) {}
 
   @Post()
   @ApiBearerAuth('access_token')
@@ -36,7 +33,7 @@ export class TransformAspectActivitiesController {
   async createTransformAspectActivity(
     @Req() req,
     @Res() res,
-    @Body() activity: CreateQuestionsActivityInput,
+    @Body() activity: CreateTransformAspectInput,
   ): Promise<TransformAspectActivityDto> {
     const data = await this.activityDB.create({
       ...activity,
@@ -55,13 +52,8 @@ export class TransformAspectActivitiesController {
     @Res() res,
     @Param('activityId', ValidActivityIdPipe) activityId: string,
   ): Promise<TransformAspectActivityDto> {
-    const idExists = await this.sharedActivitiesDB.findById(activityId);
-    if (!idExists) {
-      return res.status(HttpStatus.BAD_REQUEST).json({
-        message: 'TransformAspectActivity does not exist',
-      });
-    }
     const data = await this.activityDB.delete(activityId);
+    if (!data) throw new NotFoundException('Activity not found');
     return res.status(HttpStatus.OK).json({
       message: 'TransformAspectActivity Successfully Deleted',
       activity: data,
@@ -74,15 +66,10 @@ export class TransformAspectActivitiesController {
   async updateTransformAspectActivity(
     @Res() res,
     @Param('activityId', ValidActivityIdPipe) activityId: string,
-    @Body() changes: UpdateQuestionsActivityInput,
+    @Body() changes: UpdateTransformAspectInput,
   ): Promise<TransformAspectActivityDto> {
-    const activityExists = await this.sharedActivitiesDB.findById(activityId);
-    if (!activityExists) {
-      return res.status(HttpStatus.BAD_REQUEST).json({
-        message: 'TransformAspectActivity does not exist',
-      });
-    }
     const data = await this.activityDB.update(activityId, changes);
+    if (!data) throw new NotFoundException('Activity not found');
     return res.status(HttpStatus.OK).json({
       message: 'TransformAspectActivity Successfully Updated',
       activity: data,

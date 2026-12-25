@@ -14,7 +14,8 @@ const SelectTextActivitySchema = new mongoose.Schema(
     author: { type: String, trim: true },
     type: { type: String, trim: true },
     language: { type: String, trim: true },
-    text: { type: String, trim: true },
+    // Not trimmed: the positions count from its first character.
+    text: String,
     scores: {
       scorePerQuestion: Number,
       timeToComplete: Number,
