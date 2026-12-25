@@ -274,3 +274,5 @@ pids
 # Compiled JavaScript files
 lib/**/*.js
 lib/**/*.js.map
+# Credentials that the deployment creates while it runs
+gha-creds-*.json

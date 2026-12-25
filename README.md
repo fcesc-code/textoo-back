@@ -47,7 +47,10 @@ The API needs two values that are never in the code:
 
 ### Deployment
 
-`npm run deploy` publishes the functions. It runs with Node 22, although the tests need Node 24.
+What gets to `main` is published after passing the checks, and then the API is asked if it works. This needs the variables `GOOGLE_IDENTITY_PROVIDER` and
+`GOOGLE_SERVICE_ACCOUNT` in the repository. Without them, nothing is published. If a version is wrong, revert its pull request.
+
+To publish from a computer, use `npm run deploy`. It runs with Node 22, although the tests need Node 24.
 
 ### Commands
 
