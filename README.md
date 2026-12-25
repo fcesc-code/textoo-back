@@ -33,6 +33,22 @@ Content lives inside the `src/` folder. If you do not want to change the configu
 
 Always run the following commands during the development stage and for production builds. Please note that it is expected that all projects built with this boilerplate are compiled using `npm run build` before they are published.
 
+### Settings
+
+The API needs two values that are never in the code:
+
+| Name | What it is |
+| --- | --- |
+| `MONGODB_URI` | The address of the database, with its user and password. |
+| `SECRET_KEY` | A long random text that signs the sessions. Changing it closes all of them. |
+
+- **To develop**, write them in `.env.development.local`, with a database that is not the real one. Git ignores this file. The tests need neither of them.
+- **In Google**, they are in Secret Manager. `firebase functions:secrets:set MONGODB_URI` asks for the value and keeps it. A new value is used after the next deployment.
+
+### Deployment
+
+`npm run deploy` publishes the functions. It runs with Node 22, although the tests need Node 24.
+
 ### Commands
 
 Main commands:

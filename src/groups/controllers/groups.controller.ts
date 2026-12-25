@@ -12,7 +12,7 @@ import {
   UseGuards,
   UsePipes,
 } from '@nestjs/common';
-import { DB_GROUPS_COLLECTION } from './../../keys/BBDD.KEYS';
+import { DB_GROUPS_COLLECTION } from '../../shared/constants/collections';
 import { GroupDto } from '../dtos/groups.dtos';
 import { CreateGroupInput, UpdateGroupInput } from '../dtos/group-input.dtos';
 import { GroupOwnerGuard } from '../guards/group-owner.guard';

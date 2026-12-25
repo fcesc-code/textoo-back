@@ -12,7 +12,7 @@ import {
   UseGuards,
   UsePipes,
 } from '@nestjs/common';
-import { DB_USERS_COLLECTION } from './../../keys/BBDD.KEYS';
+import { DB_USERS_COLLECTION } from '../../shared/constants/collections';
 import { UserDto } from '../dtos/users.dtos';
 import { CreateUserInput, UpdateUserInput } from '../dtos/user-input.dtos';
 import { PublicUser, UsersRepository } from '../repositories/users.repository';

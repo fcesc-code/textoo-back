@@ -1,6 +1,7 @@
 import { NestFactory } from '@nestjs/core';
 import { ExpressAdapter } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
+import { SETTINGS } from './shared/settings';
 import * as functions from 'firebase-functions/v1';
 import express from 'express';
 // import * as compression from 'compression';
@@ -80,15 +81,20 @@ export const createNestServer = async (
   return app;
 };
 
-const ready = createNestServer(server)
-  .then(() => console.log('Nest Ready'))
-  .catch((e) => console.log('Nest could not start', e));
+let ready: Promise<void>;
+
+// Not when the file is loaded: deploying also loads it, without the settings.
+const start = () =>
+  (ready ??= createNestServer(server)
+    .then(() => console.log('Nest Ready'))
+    .catch((e) => console.log('Nest could not start', e)));
 
 // The routes exist only once Nest has started: a request that came earlier
 // would get a 404.
 export const api = functions
   .region('europe-west1')
+  .runWith({ secrets: [...SETTINGS] })
   .https.onRequest(async (request, response) => {
-    await ready;
+    await start();
     server(request, response);
   });

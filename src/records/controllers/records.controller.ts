@@ -11,7 +11,7 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
-import { DB_RECORDS_COLLECTION } from './../../keys/BBDD.KEYS';
+import { DB_RECORDS_COLLECTION } from '../../shared/constants/collections';
 import { RecordDto } from '../dtos/records.dtos';
 import { RecordInput } from '../dtos/record-input.dto';
 import { RecordsRepository } from '../repositories/records.repository';

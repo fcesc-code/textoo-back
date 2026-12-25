@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server-core';
+import { AppModule } from './app.module';
 
 /* The whole API, with a real MongoDB that only lives during the tests */
 describe('API', () => {
@@ -53,12 +54,7 @@ describe('API', () => {
 
   beforeAll(async () => {
     mongo = await MongoMemoryServer.create();
-    for (const name of ['ACTIVITIES', 'GROUPS', 'USERS', 'RECORDS']) {
-      process.env[`DB_${name}_KEYS`] = mongo.getUri('test');
-    }
-    // It reads the addresses above when it is loaded.
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { AppModule } = require('./app.module');
+    process.env.MONGODB_URI = mongo.getUri('test');
     const module = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();

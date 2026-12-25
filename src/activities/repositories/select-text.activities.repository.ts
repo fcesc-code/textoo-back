@@ -8,7 +8,7 @@ import {
   CreatePositionsActivityInput,
   UpdatePositionsActivityInput,
 } from '../dtos/activity-input.dtos';
-import { DB_ACTIVITIES_COLLECTION } from './../../keys/BBDD.KEYS';
+import { DB_ACTIVITIES_COLLECTION } from '../../shared/constants/collections';
 
 @Injectable()
 export class SelectTextActivitiesRepository {

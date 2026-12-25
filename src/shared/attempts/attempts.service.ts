@@ -2,8 +2,8 @@ import { createHmac } from 'crypto';
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { SECRET } from '../../auth/signature';
-import { DB_USERS_COLLECTION } from './../../keys/BBDD.KEYS';
+import { setting } from '../settings';
+import { DB_USERS_COLLECTION } from '../../shared/constants/collections';
 
 export const ATTEMPTS = 'attempts';
 
@@ -48,7 +48,7 @@ export class AttemptsService {
   private async change({ of, minutes }: Limit, by: number): Promise<number> {
     const length = minutes * 60_000;
     const period = Math.floor(Date.now() / length);
-    const _id = createHmac('sha256', SECRET)
+    const _id = createHmac('sha256', setting('SECRET_KEY'))
       .update(JSON.stringify([...of, period]))
       .digest('hex');
     const { count } = await this.AttemptsModel.findOneAndUpdate(
