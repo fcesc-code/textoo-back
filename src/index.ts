@@ -80,8 +80,15 @@ export const createNestServer = async (
   return app;
 };
 
-createNestServer(server)
+const ready = createNestServer(server)
   .then(() => console.log('Nest Ready'))
   .catch((e) => console.log('Nest could not start', e));
 
-export const api = functions.region('europe-west1').https.onRequest(server);
+// The routes exist only once Nest has started: a request that came earlier
+// would get a 404.
+export const api = functions
+  .region('europe-west1')
+  .https.onRequest(async (request, response) => {
+    await ready;
+    server(request, response);
+  });
