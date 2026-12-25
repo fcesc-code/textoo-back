@@ -36,6 +36,14 @@ export class SharedActivitiesRepository {
     return data;
   }
 
+  /** Nobody can change an activity without an author, but all can play it. */
+  async removeAuthor(userId: string): Promise<void> {
+    await this.ActivityModel.updateMany(
+      { author: userId },
+      { $unset: { author: 1 } },
+    ).exec();
+  }
+
   async findByKeyword(keyword: string): Promise<ActivityDto[]> {
     const data = await this.ActivityModel.find({
       keywords: keyword,

@@ -22,5 +22,6 @@ import { RecordSchema } from './schemas/records.schemas';
   ],
   controllers: [RecordsController],
   providers: [RecordsRepository],
+  exports: [RecordsRepository],
 })
 export class RecordsModule {}

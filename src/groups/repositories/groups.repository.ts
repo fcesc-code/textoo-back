@@ -50,6 +50,19 @@ export class GroupsRepository {
     document.set(changes);
     return await document.save();
   }
+
+  /** The groups stay for the other people in them. */
+  async removeUser(userId: string): Promise<void> {
+    await this.GroupModel.updateMany(
+      { users: userId },
+      { $pull: { users: userId } },
+    ).exec();
+    await this.GroupModel.updateMany(
+      { owner: userId },
+      { $unset: { owner: 1 } },
+    ).exec();
+  }
+
   async aliasAlreadyExist(group: Partial<GroupDto>): Promise<boolean> {
     const exists = await this.GroupModel.exists({ alias: group.alias }).exec();
     return exists ? true : false;

@@ -2,6 +2,7 @@ import { JwtModule, JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Types } from 'mongoose';
 import { AuthService } from './auth.service';
+import { AttemptsService } from '../../shared/attempts/attempts.service';
 import { UsersRepository } from '../../users/repositories/users.repository';
 
 describe('AuthService', () => {
@@ -17,6 +18,7 @@ describe('AuthService', () => {
       providers: [
         AuthService,
         { provide: UsersRepository, useValue: usersRepository },
+        { provide: AttemptsService, useValue: {} },
       ],
     }).compile();
 
