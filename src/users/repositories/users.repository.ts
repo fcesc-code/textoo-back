@@ -74,20 +74,26 @@ export class UsersRepository {
   }
 
   async update(userId: string, changes: UpdateUserInput): Promise<UserDto> {
-    const { password, ...others } = changes;
-    const values: Record<string, unknown> = Object.fromEntries(
-      Object.entries(others).filter(([, value]) => value != null),
+    const values = Object.fromEntries(
+      Object.entries(changes).filter(([, value]) => value != null),
     );
     // The document only accepts the fields of the schema, never operators.
     const user = await this.UserModel.findById(userId).exec();
     if (!user) return null;
-    if (password) {
-      values.password = await this.hashPassword(password);
-      values.sessionVersion = (user.sessionVersion ?? 0) + 1;
-    }
     user.set(values);
     const data = await user.save();
     return data;
+  }
+
+  /** The sessions of before are not valid any more. */
+  async changePassword(userId: string, password: string): Promise<void> {
+    await this.UserModel.updateOne(
+      { _id: userId },
+      {
+        $set: { password: await this.hashPassword(password) },
+        $inc: { sessionVersion: 1 },
+      },
+    ).exec();
   }
 
   async aliasAlreadyExist(user: Partial<UserDto>): Promise<boolean> {

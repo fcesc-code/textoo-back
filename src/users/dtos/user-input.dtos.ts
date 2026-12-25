@@ -1,5 +1,5 @@
-import { ApiProperty, PartialType } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
+import { ApiProperty, OmitType, PartialType } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
@@ -65,8 +65,7 @@ export class CreateUserInput {
   likedActivities?: string[];
 }
 
-export class UpdateUserInput extends PartialType(CreateUserInput) {
-  // The profile form sends an empty password when it does not change.
-  @Transform(({ value }) => (value === '' ? undefined : value))
-  password?: string;
-}
+/** The password has its own address, which asks for the current one. */
+export class UpdateUserInput extends PartialType(
+  OmitType(CreateUserInput, ['password']),
+) {}

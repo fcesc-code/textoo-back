@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 
 import { UsersRepository } from '../../users/repositories/users.repository';
+import { UserDto } from '../../users/dtos/users.dtos';
 import { JWTPayload } from '../interfaces/auth.interfaces';
 
 @Injectable()
@@ -32,6 +33,11 @@ export class AuthService {
       userId: user._id.toString(),
       accessToken: accessToken,
     };
+  }
+
+  async changePassword({ _id, email }: UserDto, password: string) {
+    await this.usersDB.changePassword(String(_id), password);
+    return this.generateAccessToken(email);
   }
 
   async hashPassword(password: string): Promise<string> {
