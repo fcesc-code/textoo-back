@@ -112,6 +112,8 @@ describe('API', () => {
     ['GET', `/records/${UNKNOWN}`],
     ['POST', '/groups'],
     ['POST', '/records'],
+    ['POST', '/results'],
+    ['GET', '/results/me'],
     ['POST', '/activities/best-option-activities'],
     ['POST', '/activities/select-text-activities'],
     ['POST', '/activities/transform-aspect-activities'],
@@ -459,6 +461,59 @@ describe('API', () => {
     expect((await call('DELETE', path)).status).toBe(400);
   });
 
+  it('should correct the answers and show the progress', async () => {
+    const created = await call('POST', ACTIVITIES, BEST_OPTION);
+    const activityId = created.body.activity._id;
+    const play = (choices: any, changes = {}) =>
+      call('POST', '/results', {
+        activityId,
+        seconds: 30,
+        choices,
+        ...changes,
+      });
+    expect((await call('GET', '/results/me')).body.totals.played).toBe(0);
+
+    const wrong = await play([{ question: '1', option: 1 }], { correct: 9 });
+    expect(wrong.status).toBe(201);
+    expect(wrong.body).toEqual({
+      correct: 0,
+      incorrect: 1,
+      unanswered: 0,
+      points: 0,
+      maxPoints: 5,
+    });
+    const { stuck } = (await call('GET', '/results/me')).body;
+    expect(stuck).toMatchObject([{ question: '1', given: 'b', failed: 1 }]);
+    expect((await play([{ question: '1', option: 0 }])).body.points).toBe(5);
+
+    const mine = (await call('GET', '/results/me')).body;
+    expect(mine.totals).toMatchObject({ played: 2, accuracy: 50, seconds: 60 });
+    expect(mine.weeks.length).toBe(12);
+    expect(mine.weeks[11].played).toBe(2);
+    expect(mine.activities[0]).toMatchObject({ first: 0, last: 100 });
+    expect(mine.recent[0]).toMatchObject({ accuracy: 100, title: 'A title' });
+    expect(mine.types).toMatchObject([{ type: 'best_option', played: 2 }]);
+    expect(mine.stuck).toEqual([]);
+
+    for (const changes of [
+      { activityId: 'nothing' },
+      { activityId: { $ne: null } },
+      { seconds: -1 },
+      { choices: [{ question: '1', option: 'a' }] },
+    ]) {
+      expect((await play([], changes)).status).toBe(400);
+    }
+    expect((await play([], { activityId: UNKNOWN })).status).toBe(404);
+
+    const own = token;
+    token = otherToken;
+    expect((await call('GET', '/results/me')).body.totals.played).toBe(0);
+    token = own;
+    await call('DELETE', `${ACTIVITIES}/${activityId}`);
+    // The progress stays when the activity is deleted.
+    expect((await call('GET', '/results/me')).body.totals.played).toBe(2);
+  });
+
   it('should delete an account and keep the activities without an author', async () => {
     const mine = token;
     const LEAVER = { ...USER, alias: 'leaver', email: 'leaver@example.test' };
@@ -468,6 +523,7 @@ describe('API', () => {
     const leaving = token;
     const theirs = (await call('POST', ACTIVITIES, BEST_OPTION)).body.activity;
     await call('POST', '/records', { activitiesRecord: [] });
+    await call('POST', '/results', { activityId: theirs._id, seconds: 1 });
     const users = [leaverId, userId];
     const owned = await call('POST', '/groups', { alias: 'owned', users });
     token = mine;
@@ -511,8 +567,9 @@ describe('API', () => {
     expect((await group(joined)).owner).toBe(userId);
     expect((await group(joined)).users).toEqual([userId]);
     const records = app.get(getConnectionToken('records'));
-    const [model] = Object.values<any>(records.models);
-    expect(await model.countDocuments({ _id: leaverId })).toBe(0);
+    const { records: record, results } = records.models;
+    expect(await record.countDocuments({ _id: leaverId })).toBe(0);
+    expect(await results.countDocuments({ user: leaverId })).toBe(0);
     // The alias and the email are free again.
     expect((await call('POST', '/users', LEAVER)).status).toBe(201);
   });

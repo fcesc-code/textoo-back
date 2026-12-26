@@ -15,6 +15,7 @@ import { UsersModule } from './users/users.module';
 import { GroupsModule } from './groups/groups.module';
 import { AuthModule } from './auth/auth.module';
 import { RecordsModule } from './records/records.module';
+import { ResultsModule } from './results/results.module';
 import { DatabaseErrorFilter } from './shared/filters/database-error.filter';
 import { createValidationPipe } from './shared/validation/validation.pipe';
 
@@ -42,6 +43,7 @@ import { createValidationPipe } from './shared/validation/validation.pipe';
     RecordsModule,
     AuthModule,
     AccountModule,
+    ResultsModule,
   ],
   providers: [
     { provide: APP_PIPE, useFactory: createValidationPipe },
