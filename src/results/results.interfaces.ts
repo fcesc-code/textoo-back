@@ -28,6 +28,8 @@ export interface Result extends Grade {
   seconds: number;
   /** Played in a group game. */
   game: boolean;
+  /** The group game where it counts. */
+  gameCode?: string;
   points: number;
   maxPoints: number;
 }

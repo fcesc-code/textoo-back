@@ -5,6 +5,7 @@ import { AttemptsModule } from '../shared/attempts/attempts.module';
 import { DB_RECORDS_COLLECTION } from '../shared/constants/collections';
 import { ResultsController } from './results.controller';
 import { ResultsRepository } from './results.repository';
+import { ResultsService } from './results.service';
 import { RESULTS, ResultSchema } from './results.schema';
 
 @Module({
@@ -17,7 +18,7 @@ import { RESULTS, ResultSchema } from './results.schema';
     ),
   ],
   controllers: [ResultsController],
-  providers: [ResultsRepository],
-  exports: [ResultsRepository],
+  providers: [ResultsRepository, ResultsService],
+  exports: [ResultsRepository, ResultsService],
 })
 export class ResultsModule {}

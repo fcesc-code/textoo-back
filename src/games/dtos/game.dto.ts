@@ -1,0 +1,59 @@
+import { ApiProperty, OmitType } from '@nestjs/swagger';
+import {
+  ArrayMaxSize,
+  ArrayUnique,
+  IsArray,
+  IsInt,
+  IsISO8601,
+  IsMongoId,
+  IsString,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
+import { ResultInput } from '../../results/dtos/result-input.dto';
+import { Trim } from '../../shared/validation/trim';
+
+export const MAX_PLAYERS = 200;
+
+export class GameInput {
+  @ApiProperty()
+  @Trim()
+  @IsString()
+  @MinLength(8)
+  @MaxLength(50)
+  title: string;
+
+  @ApiProperty()
+  @IsMongoId()
+  activityId: string;
+
+  /** With the time zone, so that it starts at once for everybody. */
+  @ApiProperty()
+  @IsISO8601({ strict: true })
+  @Matches(/(Z|[+-]\d{2}:\d{2})$/)
+  start: string;
+
+  /** In seconds. Without a limit, 0. */
+  @ApiProperty()
+  @IsInt()
+  @Min(0)
+  @Max(86_400)
+  maxTime: number;
+
+  /** Those who are invited. The others can come in with the code. */
+  @ApiProperty({ type: [String] })
+  @IsArray()
+  @ArrayMaxSize(MAX_PLAYERS)
+  @ArrayUnique()
+  @IsMongoId({ each: true })
+  players: string[];
+}
+
+/** The game says which activity it is. */
+export class GameAnswerInput extends OmitType(ResultInput, [
+  'activityId',
+  'game',
+] as const) {}

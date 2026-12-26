@@ -17,6 +17,7 @@ const checks = {
     (await get('/users/all')).status === 401,
   'the groups need a session': async () =>
     (await get('/groups/all')).status === 401,
+  'the games need a session': async () => (await get('/games')).status === 401,
   'a false session is refused': async () =>
     (await get('/users/all', { Authorization: 'Bearer false' })).status === 401,
 };

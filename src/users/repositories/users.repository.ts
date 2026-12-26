@@ -35,6 +35,13 @@ export class UsersRepository {
       .exec();
   }
 
+  async findPublic(ids: string[]): Promise<PublicUser[]> {
+    return this.UserModel.find({ _id: { $in: ids } })
+      .select('alias avatar')
+      .lean<PublicUser[]>()
+      .exec();
+  }
+
   async findById(id: string): Promise<UserDto> {
     const data = await this.UserModel.findById(id).exec();
     return data;
