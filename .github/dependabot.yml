@@ -4,6 +4,9 @@ updates:
     directory: '/'
     schedule:
       interval: 'weekly'
+    # The security updates do not wait.
+    cooldown:
+      default-days: 7
     # One pull request for the small updates. The big ones come one by one.
     groups:
       small-updates:
@@ -19,3 +22,6 @@ updates:
     directory: '/'
     schedule:
       interval: 'weekly'
+    # The security updates do not wait.
+    cooldown:
+      default-days: 7
