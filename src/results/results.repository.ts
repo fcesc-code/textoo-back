@@ -37,6 +37,17 @@ export class ResultsRepository {
     });
   }
 
+  /** From the oldest. */
+  async findByMembers(
+    activities: string[],
+    users: string[],
+  ): Promise<Result[]> {
+    return this.findLast({
+      activity: { $in: activities },
+      user: { $in: users },
+    });
+  }
+
   async deleteByUser(user: string): Promise<void> {
     await this.ResultModel.deleteMany({ user }).exec();
   }

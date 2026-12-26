@@ -19,6 +19,16 @@ export class SharedActivitiesRepository {
     return data;
   }
 
+  /** Only what is needed to list them. */
+  async findTitles(
+    ids: string[],
+  ): Promise<{ _id: string; title: string; type: string }[]> {
+    return this.ActivityModel.find({ _id: { $in: ids } })
+      .select('title type')
+      .lean<{ _id: string; title: string; type: string }[]>()
+      .exec();
+  }
+
   async findById(id: string): Promise<ActivityDto> {
     // With $eq it can only be compared, never read as an operator.
     const data = await this.ActivityModel.findOne({ _id: { $eq: id } }).exec();

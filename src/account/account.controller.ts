@@ -11,6 +11,7 @@ import { AuthGuard } from '@nestjs/passport';
 import { ApiBearerAuth } from '@nestjs/swagger';
 import { SharedActivitiesRepository } from '../activities/repositories/shared.activities.repository';
 import { AuthService } from '../auth/services/auth.service';
+import { ClassesRepository } from '../classes/classes.repository';
 import { GroupsRepository } from '../groups/repositories/groups.repository';
 import { RecordsRepository } from '../records/repositories/records.repository';
 import { ResultsRepository } from '../results/results.repository';
@@ -25,6 +26,7 @@ export class AccountController {
     private groupsDB: GroupsRepository,
     private recordsDB: RecordsRepository,
     private resultsDB: ResultsRepository,
+    private classesDB: ClassesRepository,
     private usersDB: UsersRepository,
   ) {}
 
@@ -42,6 +44,7 @@ export class AccountController {
     await this.activitiesDB.removeAuthor(userId);
     await this.groupsDB.removeUser(userId);
     await this.recordsDB.delete(userId);
+    await this.classesDB.removeUser(userId);
     await this.resultsDB.deleteByUser(userId);
     // The last one: if something fails before, it can be tried again.
     await this.usersDB.delete(userId);
