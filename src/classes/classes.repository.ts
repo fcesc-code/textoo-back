@@ -73,7 +73,7 @@ export class ClassesRepository {
 
   /** False when the class is full. Joining twice changes nothing. */
   async addMember(id: string, user: string, max: number): Promise<boolean> {
-    const filter = { _id: id, 'members.user': { $ne: user } };
+    const filter = { _id: { $eq: id }, 'members.user': { $ne: user } };
     await this.ClassModel.updateOne(
       { ...filter, [`members.${max - 1}`]: { $exists: false } },
       { $push: { members: { user, joined: new Date() } } },
@@ -83,7 +83,7 @@ export class ClassesRepository {
 
   async removeMember(id: string, user: string): Promise<void> {
     await this.ClassModel.updateOne(
-      { _id: id },
+      { _id: { $eq: id } },
       { $pull: { members: { user } } },
     ).exec();
   }
@@ -94,11 +94,14 @@ export class ClassesRepository {
       Pick<ClassDocument, 'name' | 'activities' | 'assignments'> & ClassSettings
     >,
   ): Promise<void> {
-    await this.ClassModel.updateOne({ _id: id }, { $set: changes }).exec();
+    await this.ClassModel.updateOne(
+      { _id: { $eq: id } },
+      { $set: changes },
+    ).exec();
   }
 
   async delete(id: string): Promise<void> {
-    await this.ClassModel.deleteOne({ _id: id }).exec();
+    await this.ClassModel.deleteOne({ _id: { $eq: id } }).exec();
   }
 
   /** Their classes are deleted, and they leave those of other people. */

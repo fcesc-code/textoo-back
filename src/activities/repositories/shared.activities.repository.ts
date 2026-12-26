@@ -89,13 +89,13 @@ export class SharedActivitiesRepository {
   /** The number is only asked for the first time, for those of before. */
   async addPlay(id: string, countAll: () => Promise<number>): Promise<void> {
     const { modifiedCount } = await this.ActivityModel.updateOne(
-      { _id: id, plays: { $exists: true } },
+      { _id: { $eq: id }, plays: { $exists: true } },
       { $inc: { plays: 1 } },
     ).exec();
     if (!modifiedCount) {
       const plays = await countAll();
       await this.ActivityModel.updateOne(
-        { _id: id },
+        { _id: { $eq: id } },
         { $set: { plays } },
       ).exec();
     }
@@ -105,7 +105,7 @@ export class SharedActivitiesRepository {
   /** It leaves the archive. */
   async publishAgain(id: string): Promise<void> {
     await this.ActivityModel.updateOne(
-      { _id: id },
+      { _id: { $eq: id } },
       { $set: { lastUse: new Date() } },
     ).exec();
   }
