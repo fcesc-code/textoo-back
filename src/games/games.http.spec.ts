@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { Test } from '@nestjs/testing';
@@ -127,7 +128,7 @@ describe('Games of the API', () => {
         likedActivities: [],
         preferences: { language: 'ca' },
         email: `${name}@example.test`,
-        password: 'a password',
+        password: ['Aa', 12, '!', randomUUID()].join(''),
       };
       const { body } = await as('', 'POST', '/users', person);
       const session = await as('', 'POST', '/auth', person);
@@ -165,6 +166,7 @@ describe('Games of the API', () => {
 
   it.each([
     ['GET', '/games'],
+    ['GET', '/games/pending'],
     ['GET', '/games/class/aaaaaaaaaaaaaaaaaaaaaaaa'],
     ['POST', '/games'],
     ['PUT', '/games/ABC234'],
@@ -275,6 +277,29 @@ describe('Games of the API', () => {
     expect((await as('anna', 'POST', '/games', input())).status).toBe(201);
     await change('public');
     await as('anna', 'DELETE', `/games/${code}`);
+  });
+
+  it('should say which games somebody can play', async () => {
+    const pending = async (who: string) => {
+      const { body } = await as(who, 'GET', '/games/pending');
+      expect(Math.abs(body.now - Date.now())).toBeLessThan(5_000);
+      return body.games.map(({ code }: { code: string }) => code);
+    };
+    await model('players').deleteMany({});
+    const later = await create({ start: inSeconds(600) });
+    const code = await create();
+    expect(await pending('biel')).toEqual([code, later]);
+    const { body } = await as('biel', 'GET', '/games/pending');
+    expect(Object.keys(body.games[0]).sort()).toEqual(
+      ['activityTitle', 'code', 'maxTime', 'start', 'title'].sort(),
+    );
+    // Not those of other people, until coming in with the code.
+    expect(await pending('carla')).toEqual([]);
+    await join('carla', code);
+    expect(await pending('carla')).toEqual([code]);
+    game(later)!.status.closed = true;
+    await as('anna', 'DELETE', `/games/${code}`);
+    expect(await pending('biel')).toEqual([]);
   });
 
   it('should let only the organizer change or delete a game', async () => {

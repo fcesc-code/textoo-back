@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getConnectionToken } from '@nestjs/mongoose';
@@ -14,7 +15,10 @@ describe('API', () => {
   let otherId: string;
   let otherToken: string;
 
-  const PASSWORD = 'a password';
+  /** With all that a new one needs, and different each time. */
+  const invent = () => ['Aa', 12, '!', randomUUID()].join('');
+  const PASSWORD = invent();
+  const NEW_PASSWORD = invent();
   const USER = {
     alias: 'anna1',
     avatar: '',
@@ -165,16 +169,16 @@ describe('API', () => {
   it('should change the password and close the other sessions', async () => {
     const change = (currentPassword: string, password: string) =>
       call('PUT', '/auth/password', { currentPassword, password });
-    const { status, body } = await change(PASSWORD, 'new password');
+    const { status, body } = await change(PASSWORD, NEW_PASSWORD);
     expect(status).toBe(200);
     expect(Object.keys(body).sort()).toEqual(['accessToken', 'userId']);
     expect((await login(PASSWORD)).status).toBe(401);
-    expect((await login('new password')).status).toBe(201);
+    expect((await login(NEW_PASSWORD)).status).toBe(201);
     // The session of before is closed, and the new one is open.
     expect((await call('GET', `/users/${userId}`)).status).toBe(401);
     token = body.accessToken;
     expect((await call('GET', `/users/${userId}`)).status).toBe(200);
-    expect((await change('new password', PASSWORD)).status).toBe(200);
+    expect((await change(NEW_PASSWORD, PASSWORD)).status).toBe(200);
     expect((await call('POST', '/auth', OTHER)).status).toBe(201);
   });
 
@@ -183,10 +187,10 @@ describe('API', () => {
     ['no current one', { currentPassword: undefined }, 400],
     ['an operator', { currentPassword: { $ne: null } }, 400],
     ['a short one', { password: 'short' }, 400],
-    ['a long one', { password: 'a'.repeat(73) }, 400],
+    ['a long one', { password: invent().padEnd(73, 'a') }, 400],
     ['the same one', { password: PASSWORD }, 400],
   ])('should not change the password with %s', async (_, wrong, expected) => {
-    const passwords = { currentPassword: PASSWORD, password: 'new password' };
+    const passwords = { currentPassword: PASSWORD, password: NEW_PASSWORD };
     const answer = await call('PUT', '/auth/password', {
       ...passwords,
       ...wrong,
@@ -197,7 +201,7 @@ describe('API', () => {
   });
 
   it('should change the password only at its own address', async () => {
-    const changes = { avatar: 'mine', password: 'new password' };
+    const changes = { avatar: 'mine', password: NEW_PASSWORD };
     const { body } = await call('PUT', `/users/${userId}`, changes);
     expect(body.user.avatar).toBe('mine');
     expect((await login(PASSWORD)).status).toBe(201);
@@ -206,7 +210,7 @@ describe('API', () => {
 
   it('should not reach the account of someone else', async () => {
     const path = `/users/${otherId}`;
-    const changes = { password: 'my password' };
+    const changes = { password: NEW_PASSWORD };
     expect((await call('GET', path)).status).toBe(403);
     expect((await call('PUT', path, changes)).status).toBe(403);
     expect((await call('DELETE', path)).status).toBe(404);
@@ -242,7 +246,11 @@ describe('API', () => {
 
   it.each([
     ['an invalid email', { email: 'nothing' }],
-    ['a short password', { password: 'short' }],
+    ['a short password', { password: invent().slice(0, 9) }],
+    ['no upper case', { password: invent().toLowerCase() }],
+    ['no lower case', { password: invent().toUpperCase() }],
+    ['only one digit', { password: invent().replace(/\d/g, 'a') + 1 }],
+    ['no symbol', { password: invent().replace(/[^a-z\d]/gi, ' ') }],
     ['no password', { password: undefined }],
     ['an empty alias', { alias: '      ' }],
     ['an operator', { email: { $ne: null } }],
@@ -296,7 +304,10 @@ describe('API', () => {
   it('should stop after too many wrong current passwords', async () => {
     token = otherToken;
     const attempt = (currentPassword: string) =>
-      call('PUT', '/auth/password', { currentPassword, password: 'new one!' });
+      call('PUT', '/auth/password', {
+        currentPassword,
+        password: NEW_PASSWORD,
+      });
     for (let i = 0; i < 10; i++) {
       expect((await attempt('wrong')).status).toBe(403);
     }
@@ -415,6 +426,11 @@ describe('API', () => {
       expect(activity).not.toHaveProperty('text');
       expect(activity).not.toHaveProperty('questions');
     }
+
+    const [listed] = (await call('GET', '/activities/all')).body;
+    const { alias } = (await call('GET', `/users/${userId}`)).body;
+    expect(listed.authorName).toBe(alias);
+    expect(JSON.stringify(listed)).not.toContain('@');
 
     // As some old ones: only their author can see them, to finish them.
     const { db } = app.get(getConnectionToken());
@@ -542,6 +558,24 @@ describe('API', () => {
     expect(mine.recent[0]).toMatchObject({ accuracy: 100, title: 'A title' });
     expect(mine.types).toMatchObject([{ type: 'best_option', played: 2 }]);
     expect(mine.stuck).toEqual([]);
+    expect(mine.activities[0].keywords).toEqual(['cats']);
+
+    // Each language on its own, and all of them.
+    const { body } = await call('POST', ACTIVITIES, {
+      ...BEST_OPTION,
+      language: 'en',
+    });
+    await play([], { activityId: body.activity._id });
+    const of = async (filter: string) =>
+      (await call('GET', `/results/me${filter}`)).body;
+    expect((await of('')).totals.played).toBe(3);
+    const english = await of('?language=en');
+    expect(english.totals.played).toBe(1);
+    expect(english.languages).toEqual(['ca', 'en']);
+    expect((await of('?language=ca')).totals).toEqual(mine.totals);
+    expect((await of('?language=es')).activities).toEqual([]);
+    expect((await call('GET', '/results/me?language=xx')).status).toBe(400);
+    await call('DELETE', `${ACTIVITIES}/${body.activity._id}`);
 
     for (const changes of [
       { activityId: 'nothing' },
@@ -559,7 +593,7 @@ describe('API', () => {
     token = own;
     await call('DELETE', `${ACTIVITIES}/${activityId}`);
     // The progress stays when the activity is deleted.
-    expect((await call('GET', '/results/me')).body.totals.played).toBe(2);
+    expect((await call('GET', '/results/me')).body.totals.played).toBe(3);
   });
 
   it('should show to the authors how others do', async () => {
