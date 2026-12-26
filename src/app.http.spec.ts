@@ -636,6 +636,23 @@ describe('API', () => {
     expect((await join(student, { $ne: null })).status).toBe(400);
     expect((await join(student, 'ZZZZZZ')).status).toBe(404);
     expect((await join(teacher, code)).status).toBe(400);
+    const people = (size: number) =>
+      Array.from({ length: size }, (_, n) => ({
+        user: `somebody ${n}`,
+        joined: new Date(),
+      }));
+    const fill = (size: number) =>
+      app
+        .get(getConnectionToken())
+        .models.classes.updateOne({ _id }, { $set: { members: people(size) } });
+    await fill(50);
+    expect(await join(student, code)).toMatchObject({
+      status: 400,
+      body: { message: 'The class is full' },
+    });
+    await fill(49);
+    expect((await join(student, code)).status).toBe(200);
+    await fill(0);
     const spaced = ` ${code.slice(0, 3)} ${code.slice(3)}`.toLowerCase();
     expect((await join(student, spaced)).body).toEqual({ _id, name: '3r B' });
     expect((await join(student, code)).status).toBe(200);
