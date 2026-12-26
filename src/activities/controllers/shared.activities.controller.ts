@@ -16,6 +16,7 @@ import { ApiBearerAuth } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
 import { OptionalSessionGuard } from '../../auth/guards/optional-session.guard';
 import { withoutSolutions } from '../services/without-solutions';
+import { AuthorsService } from '../services/authors.service';
 import { AccessService } from '../services/access.service';
 import { SolutionsService } from '../services/solutions.service';
 import type { Response } from 'express';
@@ -27,11 +28,14 @@ export class SharedActivitiesController {
     private activityDB: SharedActivitiesRepository,
     private access: AccessService,
     private solutions: SolutionsService,
+    private authors: AuthorsService,
   ) {}
 
   @Get('/all')
   async getAll(@Res() res: Response): Promise<Response> {
-    const data = await this.activityDB.findPlayable();
+    const data = await this.authors.addNames(
+      await this.activityDB.findPlayable(),
+    );
     return res.status(HttpStatus.OK).json(data);
   }
 

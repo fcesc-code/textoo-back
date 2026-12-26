@@ -18,11 +18,19 @@ export interface ActivityTitle {
   type: string;
   author?: string;
   visibility?: Visibility;
+  keywords?: string[];
 }
 
 export type ListedActivity = Pick<
   CommonActivityDto,
-  '_id' | 'title' | 'task' | 'type' | 'language' | 'keywords' | 'font'
+  | '_id'
+  | 'title'
+  | 'task'
+  | 'type'
+  | 'language'
+  | 'keywords'
+  | 'font'
+  | 'author'
 >;
 
 @Injectable()
@@ -56,7 +64,7 @@ export class SharedActivitiesRepository {
   /** Only what is needed to list them. */
   async findTitles(ids: string[]): Promise<ActivityTitle[]> {
     return this.ActivityModel.find({ _id: { $in: ids } })
-      .select('title type author visibility')
+      .select('title type author visibility keywords')
       .lean<ActivityTitle[]>()
       .exec();
   }

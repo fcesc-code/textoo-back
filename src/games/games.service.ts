@@ -35,6 +35,7 @@ import { PlayersRepository } from './players.repository';
 import { TurnsService } from './turns.service';
 
 const ATTEMPTS = 5;
+const MAX_PENDING = 10;
 /** The clock of who creates the game can be late. */
 const LATE = 60_000;
 const DUPLICATE_KEY = 11000;
@@ -56,6 +57,25 @@ export class GamesService {
 
   async list(user: string) {
     return this.store.findByOrganizer(user);
+  }
+
+  /** Those where I am invited, or where I came in, and that are not over. */
+  async listPending(user: string) {
+    const codes = await this.players.findPending(user, MAX_PENDING);
+    const games = await Promise.all(codes.map((code) => this.store.get(code)));
+    return games.flatMap((game, index) =>
+      game && !isOver(game)
+        ? [
+            {
+              code: codes[index],
+              title: game.title,
+              activityTitle: game.info.activityTitle,
+              start: game.status.start,
+              maxTime: game.status.maxTime,
+            },
+          ]
+        : [],
+    );
   }
 
   /** The next ones first, and then the last that were played. */

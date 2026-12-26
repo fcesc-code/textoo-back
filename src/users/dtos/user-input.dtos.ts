@@ -12,6 +12,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { SupportedLanguages } from './../../shared/interfaces/global.interfaces';
+import { IsNewPassword } from '../../shared/validation/password';
 import { Trim } from '../../shared/validation/trim';
 
 export class PreferencesInput {
@@ -38,10 +39,8 @@ export class CreateUserInput {
   @IsEmail()
   email: string;
 
-  // bcrypt ignores what comes after 72 characters.
   @ApiProperty()
-  @IsString()
-  @Length(8, 72)
+  @IsNewPassword()
   password: string;
 
   @ApiProperty()

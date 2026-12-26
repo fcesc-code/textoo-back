@@ -17,6 +17,7 @@ import { SolutionsService } from '../activities/services/solutions.service';
 import { AttemptsService } from '../shared/attempts/attempts.service';
 import { isMongoId } from 'class-validator';
 import { Period, since, weeksOf } from './dtos/period.dto';
+import { LanguageFilter } from './dtos/language.dto';
 import { Result } from './results.interfaces';
 import { ResultInput } from './dtos/result-input.dto';
 import { ResultsRepository } from './results.repository';
@@ -32,6 +33,9 @@ import {
   trend,
 } from './statistics';
 import type { SessionRequest } from '../auth/interfaces/session.interface';
+
+/** Some old ones are written in capital letters. */
+const languageOf = ({ language }: Result) => (language ?? '').toLowerCase();
 
 @Controller('results')
 @ApiBearerAuth('access_token')
@@ -63,14 +67,30 @@ export class ResultsController {
 
   /** The progress of who asks for it. */
   @Get('/me')
-  async getMine(@Req() { user }: SessionRequest) {
-    const results = await this.resultsDB.findByUser(String(user._id));
+  async getMine(
+    @Req() { user }: SessionRequest,
+    @Query() { language }: LanguageFilter,
+  ) {
+    const all = await this.resultsDB.findByUser(String(user._id));
+    const results = language
+      ? all.filter((result) => languageOf(result) === language)
+      : all;
+    const activities = byActivity(results);
+    const found = await this.activitiesDB.findTitles(
+      activities.map(({ activity }) => activity),
+    );
+    const keywords = new Map(found.map((a) => [String(a._id), a.keywords]));
     return {
+      // Of all the results, to choose another one.
+      languages: [...new Set(all.map(languageOf))].filter(Boolean).sort(),
       totals: totals(results),
       trend: trend(results),
       weeks: byWeek(results),
       types: byType(results),
-      activities: byActivity(results),
+      activities: activities.map((activity) => ({
+        ...activity,
+        keywords: keywords.get(activity.activity) ?? [],
+      })),
       stuck: stuckQuestions(results),
       recent: results
         .slice(-10)

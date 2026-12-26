@@ -34,6 +34,13 @@ export class GamesController {
     return this.games.list(String(user._id));
   }
 
+  /** Those that I can play. The time is for the clocks that are not right. */
+  @Get('/pending')
+  async listPending(@Req() { user }: SessionRequest) {
+    const games = await this.games.listPending(String(user._id));
+    return { games, now: Date.now() };
+  }
+
   /** Those of a class, for its teacher and its students. */
   @Get('/class/:id')
   async listOfClass(@Req() { user }: SessionRequest, @Param('id') id: string) {
