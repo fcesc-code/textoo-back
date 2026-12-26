@@ -12,9 +12,8 @@ import {
   UsePipes,
 } from '@nestjs/common';
 import { DB_USERS_COLLECTION } from '../../shared/constants/collections';
-import { UserDto } from '../dtos/users.dtos';
 import { CreateUserInput, UpdateUserInput } from '../dtos/user-input.dtos';
-import { PublicUser, UsersRepository } from '../repositories/users.repository';
+import { UsersRepository } from '../repositories/users.repository';
 import { AuthGuard } from '@nestjs/passport';
 import { ApiBearerAuth } from '@nestjs/swagger';
 import { OwnIdGuard } from '../../auth/guards/own-id.guard';
@@ -24,6 +23,8 @@ import { clientAddress } from '../../shared/attempts/client-address';
 import { ExistUserAliasPipe } from '../pipes/exist-user-alias.pipe';
 import { ExistUserEmailPipe } from '../pipes/exist-user-email.pipe';
 import { ValidUserIdPipe } from '../pipes/valid-user-id.pipe';
+import type { Response } from 'express';
+import type { SessionRequest } from '../../auth/interfaces/session.interface';
 
 @Controller(DB_USERS_COLLECTION)
 export class UsersController {
@@ -35,7 +36,7 @@ export class UsersController {
   @Get('/all')
   @ApiBearerAuth('access_token')
   @UseGuards(AuthGuard('jwt'))
-  async getAll(@Res() res): Promise<PublicUser[]> {
+  async getAll(@Res() res: Response): Promise<Response> {
     const data = await this.userDB.findAll();
     return res.status(HttpStatus.OK).json(data);
   }
@@ -44,9 +45,9 @@ export class UsersController {
   @ApiBearerAuth('access_token')
   @UseGuards(AuthGuard('jwt'), OwnIdGuard('userId'))
   async getUser(
-    @Res() res,
+    @Res() res: Response,
     @Param('userId', ValidUserIdPipe) userId: string,
-  ): Promise<UserDto> {
+  ): Promise<Response> {
     const data = await this.userDB.findById(userId);
     // if (!data) {
     //   return res.status(HttpStatus.NOT_FOUND).json({
@@ -59,10 +60,10 @@ export class UsersController {
   @Post()
   @UsePipes(ExistUserAliasPipe, ExistUserEmailPipe)
   async createUser(
-    @Req() req,
-    @Res() res,
+    @Req() req: SessionRequest,
+    @Res() res: Response,
     @Body() user: CreateUserInput,
-  ): Promise<UserDto> {
+  ): Promise<Response> {
     // const userExists = await this.userDB.exists(user);
     // if (userExists) {
     //   return res.status(HttpStatus.BAD_REQUEST).json({
@@ -83,10 +84,10 @@ export class UsersController {
   @ApiBearerAuth('access_token')
   @UseGuards(AuthGuard('jwt'), OwnIdGuard('userId'))
   async updateUser(
-    @Res() res,
+    @Res() res: Response,
     @Param('userId', ValidUserIdPipe) userId: string,
     @Body() changes: UpdateUserInput,
-  ): Promise<UserDto> {
+  ): Promise<Response> {
     const userExists = await this.userDB.findById(userId);
     if (!userExists) {
       return res.status(HttpStatus.BAD_REQUEST).json({

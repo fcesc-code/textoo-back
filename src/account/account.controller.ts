@@ -17,6 +17,7 @@ import { RecordsRepository } from '../records/repositories/records.repository';
 import { ResultsRepository } from '../results/results.repository';
 import { UsersRepository } from '../users/repositories/users.repository';
 import { DeleteAccountDto } from './delete-account.dto';
+import type { SessionRequest } from '../auth/interfaces/session.interface';
 
 @Controller('account')
 export class AccountController {
@@ -36,7 +37,7 @@ export class AccountController {
   @ApiBearerAuth('access_token')
   @UseGuards(AuthGuard('jwt'))
   async deleteAccount(
-    @Req() { user },
+    @Req() { user }: SessionRequest,
     @Body() { currentPassword }: DeleteAccountDto,
   ): Promise<{ message: string }> {
     await this.authService.checkCurrentPassword(user, currentPassword);

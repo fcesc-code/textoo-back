@@ -13,7 +13,6 @@ import {
   UsePipes,
 } from '@nestjs/common';
 import { DB_GROUPS_COLLECTION } from '../../shared/constants/collections';
-import { GroupDto } from '../dtos/groups.dtos';
 import { CreateGroupInput, UpdateGroupInput } from '../dtos/group-input.dtos';
 import { GroupOwnerGuard } from '../guards/group-owner.guard';
 import { GroupsRepository } from '../repositories/groups.repository';
@@ -21,6 +20,8 @@ import { AuthGuard } from '@nestjs/passport';
 import { ApiBearerAuth } from '@nestjs/swagger';
 import { ValidGroupIdPipe } from '../pipes/valid-id.group.pipe';
 import { ExistGroupAliasPipe } from '../pipes/exist-alias-group.pipe';
+import type { Response } from 'express';
+import type { SessionRequest } from '../../auth/interfaces/session.interface';
 
 @Controller(DB_GROUPS_COLLECTION)
 export class GroupsController {
@@ -29,7 +30,7 @@ export class GroupsController {
   @Get('/all')
   @ApiBearerAuth('access_token')
   @UseGuards(AuthGuard('jwt'))
-  async getAll(@Res() res): Promise<GroupDto[]> {
+  async getAll(@Res() res: Response): Promise<Response> {
     const data = await this.groupDB.findAll();
     return res.status(HttpStatus.OK).json(data);
   }
@@ -38,9 +39,9 @@ export class GroupsController {
   @ApiBearerAuth('access_token')
   @UseGuards(AuthGuard('jwt'))
   async getGroup(
-    @Res() res,
+    @Res() res: Response,
     @Param('groupId', ValidGroupIdPipe) groupId: string,
-  ): Promise<GroupDto> {
+  ): Promise<Response> {
     const data = await this.groupDB.findById(groupId);
     // if (!data) {
     //   return res.status(HttpStatus.NOT_FOUND).json({
@@ -55,10 +56,10 @@ export class GroupsController {
   @UseGuards(AuthGuard('jwt'))
   @UsePipes(ExistGroupAliasPipe)
   async createGroup(
-    @Req() req,
-    @Res() res,
+    @Req() req: SessionRequest,
+    @Res() res: Response,
     @Body() group: CreateGroupInput,
-  ): Promise<GroupDto> {
+  ): Promise<Response> {
     const groupExists = await this.groupDB.exists(group);
     if (groupExists) {
       return res.status(HttpStatus.BAD_REQUEST).json({
@@ -76,9 +77,9 @@ export class GroupsController {
   @ApiBearerAuth('access_token')
   @UseGuards(AuthGuard('jwt'), GroupOwnerGuard)
   async deleteGroup(
-    @Res() res,
+    @Res() res: Response,
     @Param('groupId', ValidGroupIdPipe) groupId: string,
-  ): Promise<GroupDto> {
+  ): Promise<Response> {
     // const idExists = await this.groupDB.findById(groupId);
     // if (!idExists) {
     //   return res.status(HttpStatus.BAD_REQUEST).json({
@@ -96,10 +97,10 @@ export class GroupsController {
   @ApiBearerAuth('access_token')
   @UseGuards(AuthGuard('jwt'), GroupOwnerGuard)
   async updateGroup(
-    @Res() res,
+    @Res() res: Response,
     @Param('groupId', ValidGroupIdPipe) groupId: string,
     @Body() changes: UpdateGroupInput,
-  ): Promise<GroupDto> {
+  ): Promise<Response> {
     // const groupExists = await this.groupDB.findById(groupId);
     // if (!groupExists) {
     //   return res.status(HttpStatus.BAD_REQUEST).json({

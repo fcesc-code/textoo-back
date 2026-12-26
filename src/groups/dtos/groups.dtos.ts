@@ -14,7 +14,12 @@ export abstract class NewGroupDto {
   @ApiProperty()
   readonly activitiesRecord: string[];
 
-  constructor({ alias, avatar, users, activitiesRecord }: GroupConstructor) {
+  constructor({
+    alias,
+    avatar,
+    users,
+    activitiesRecord,
+  }: Omit<GroupConstructor, '_id'>) {
     this.alias = alias;
     this.avatar = avatar;
     this.users = users;
@@ -42,7 +47,7 @@ export abstract class GroupDto extends NewGroupDto {
 }
 
 export interface GroupConstructor {
-  _id?: Types.ObjectId;
+  _id: Types.ObjectId;
   alias: string;
   avatar: string;
   users: string[];

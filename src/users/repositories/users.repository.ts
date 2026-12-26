@@ -42,12 +42,12 @@ export class UsersRepository {
       .exec();
   }
 
-  async findById(id: string): Promise<UserDto> {
+  async findById(id: string): Promise<UserDto | null> {
     const data = await this.UserModel.findById(id).exec();
     return data;
   }
 
-  async findByEmail(email: string): Promise<UserDto> {
+  async findByEmail(email: string): Promise<UserDto | null> {
     const data = await this.UserModel.findOne({ email }).exec();
     return data;
   }
@@ -82,12 +82,15 @@ export class UsersRepository {
     return aliasExists ? true : false;
   }
 
-  async delete(id: string): Promise<UserDto> {
+  async delete(id: string): Promise<UserDto | null> {
     const data = await this.UserModel.findByIdAndDelete(id).exec();
     return data;
   }
 
-  async update(userId: string, changes: UpdateUserInput): Promise<UserDto> {
+  async update(
+    userId: string,
+    changes: UpdateUserInput,
+  ): Promise<UserDto | null> {
     const values = Object.fromEntries(
       Object.entries(changes).filter(([, value]) => value != null),
     );

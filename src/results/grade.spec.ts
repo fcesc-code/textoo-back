@@ -27,7 +27,7 @@ describe('grade', () => {
     const { correct, incorrect, unanswered, details } = grade(
       SELECT_TEXT,
       input({ selections }),
-    );
+    )!;
     return [
       [correct, incorrect, unanswered],
       details.map(({ value }) => value),
@@ -72,7 +72,7 @@ describe('grade', () => {
 
   it('should say which fragment was the right one', () => {
     const selections = [{ start: 0, end: 4 }];
-    const [first, second] = grade(SELECT_TEXT, input({ selections })).details;
+    const [first, second] = grade(SELECT_TEXT, input({ selections }))!.details;
     expect(first).toMatchObject({ right: 'one', given: 'one t' });
     expect(second.right).toBe('three');
   });
@@ -84,7 +84,7 @@ describe('grade', () => {
   it('should give nothing for selecting everything', () => {
     const points = (...places: [number, number][]) => {
       const selections = places.map(([start, end]) => ({ start, end }));
-      return pointsOf(grade(SELECT_TEXT, input({ selections })), 5);
+      return pointsOf(grade(SELECT_TEXT, input({ selections }))!, 5);
     };
     expect(points([0, 2], [8, 12])).toBe(10);
     expect(points([0, 2])).toBe(5);
@@ -114,7 +114,7 @@ describe('grade', () => {
         question: String(i + 1),
         option: o,
       }));
-      return pointsOf(grade(activity, input({ choices })), 1);
+      return pointsOf(grade(activity, input({ choices }))!, 1);
     };
     expect(points(0, 1, 2, 3)).toBe(0);
     expect(points(0, 0, 0, 1)).toBe(2.67);

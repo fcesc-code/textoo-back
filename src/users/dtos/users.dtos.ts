@@ -37,7 +37,7 @@ export abstract class NewUserDto {
     preferences,
     email,
     password,
-  }: UserConstructor) {
+  }: Omit<UserConstructor, '_id'>) {
     this.alias = alias;
     this.avatar = avatar;
     this.activeGroups = activeGroups;
@@ -93,7 +93,7 @@ export interface UserInfo {
 }
 
 export interface UserConstructor {
-  _id?: Types.ObjectId;
+  _id: Types.ObjectId;
   alias: string;
   avatar: string;
   activeGroups: string[];

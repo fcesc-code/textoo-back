@@ -20,6 +20,7 @@ import {
   ClassNameInput,
   JoinInput,
 } from './dtos/class.dto';
+import type { SessionRequest } from '../auth/interfaces/session.interface';
 
 @Controller('classes')
 @ApiBearerAuth('access_token')
@@ -31,18 +32,21 @@ export class ClassesController {
   ) {}
 
   @Get()
-  async list(@Req() { user }) {
+  async list(@Req() { user }: SessionRequest) {
     return this.classes.list(String(user._id));
   }
 
   @Post()
-  async create(@Req() { user }, @Body() { name }: ClassNameInput) {
+  async create(
+    @Req() { user }: SessionRequest,
+    @Body() { name }: ClassNameInput,
+  ) {
     return this.classes.create(String(user._id), name);
   }
 
   @Post('/join')
   @HttpCode(HttpStatus.OK)
-  async join(@Req() { user }, @Body() { code }: JoinInput) {
+  async join(@Req() { user }: SessionRequest, @Body() { code }: JoinInput) {
     const id = String(user._id);
     // The codes are short: nobody has to be able to try them all.
     await this.attempts.add([{ of: ['join', id], max: 20, minutes: 60 }]);
@@ -50,18 +54,18 @@ export class ClassesController {
   }
 
   @Get('/:id')
-  async getAsStudent(@Req() { user }, @Param('id') id: string) {
+  async getAsStudent(@Req() { user }: SessionRequest, @Param('id') id: string) {
     return this.classes.asStudent(id, String(user._id));
   }
 
   @Get('/:id/results')
-  async getAsTeacher(@Req() { user }, @Param('id') id: string) {
+  async getAsTeacher(@Req() { user }: SessionRequest, @Param('id') id: string) {
     return this.classes.asTeacher(id, String(user._id));
   }
 
   @Get('/:id/results/:student')
   async getStudent(
-    @Req() { user },
+    @Req() { user }: SessionRequest,
     @Param('id') id: string,
     @Param('student') student: string,
   ) {
@@ -71,7 +75,7 @@ export class ClassesController {
   @Put('/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
   async rename(
-    @Req() { user },
+    @Req() { user }: SessionRequest,
     @Param('id') id: string,
     @Body() { name }: ClassNameInput,
   ) {
@@ -81,7 +85,7 @@ export class ClassesController {
   @Put('/:id/activities')
   @HttpCode(HttpStatus.NO_CONTENT)
   async setActivities(
-    @Req() { user },
+    @Req() { user }: SessionRequest,
     @Param('id') id: string,
     @Body() { activities }: ClassActivitiesInput,
   ) {
@@ -90,14 +94,14 @@ export class ClassesController {
 
   @Delete('/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async delete(@Req() { user }, @Param('id') id: string) {
+  async delete(@Req() { user }: SessionRequest, @Param('id') id: string) {
     await this.classes.delete(id, String(user._id));
   }
 
   /** To leave a class. */
   @Delete('/:id/members/me')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async leave(@Req() { user }, @Param('id') id: string) {
+  async leave(@Req() { user }: SessionRequest, @Param('id') id: string) {
     const member = String(user._id);
     await this.classes.removeMember(id, member, member);
   }
@@ -105,7 +109,7 @@ export class ClassesController {
   @Delete('/:id/members/:member')
   @HttpCode(HttpStatus.NO_CONTENT)
   async removeMember(
-    @Req() { user },
+    @Req() { user }: SessionRequest,
     @Param('id') id: string,
     @Param('member') member: string,
   ) {

@@ -32,4 +32,4 @@ export function withoutSolutions(document: any) {
 export const isComplete = ({ type, questions }: any): boolean =>
   type !== ActivityType.TRANSFORM_ASPECT ||
   (!!questions?.length &&
-    questions.every(({ providedText }) => !!providedText));
+    questions.every((question: any) => !!question.providedText));

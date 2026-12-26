@@ -26,7 +26,7 @@ export class ClassesRepository {
           activities: [],
         });
         return created.toObject();
-      } catch (error) {
+      } catch (error: any) {
         // Another class has the same code: with a new one it will work.
         if (error?.code !== DUPLICATED || attempt === 5) throw error;
       }
