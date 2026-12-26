@@ -13,6 +13,10 @@ const checks = {
     const response = await get('/activities/all');
     return response.status === 200 && Array.isArray(await response.json());
   },
+  'the activities come without the solutions': async () =>
+    !/"(correct|positions|validSolutions)"/.test(
+      await (await get('/activities/all')).text(),
+    ),
   'the users need a session': async () =>
     (await get('/users/all')).status === 401,
   'the groups need a session': async () =>

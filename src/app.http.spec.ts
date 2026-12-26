@@ -386,7 +386,13 @@ describe('API', () => {
 
     const changed = await call('PUT', `${root}/${_id}`, own);
     expect(changed.status).toBe(200);
-    const { body } = await call('GET', `/activities/${_id}`);
+    const secret = /correct|positions|validSolutions/;
+    for (const path of ['all', _id, `byType/${type}`, `byUser/${userId}`]) {
+      const found = await call('GET', `/activities/${path}`);
+      expect(found.status).toBe(200);
+      expect(JSON.stringify(found.body)).not.toMatch(secret);
+    }
+    const { body } = await call('GET', `/activities/${_id}/solutions`);
     expect(body).toMatchObject({ ...ACTIVITY, ...own, type, author: userId });
     expect(body.timestamps.created).toBe(timestamps.created);
     expect(body.timestamps.modified > timestamps.modified).toBe(true);
@@ -725,7 +731,7 @@ describe('API', () => {
 
     token = mine;
     const { author, ...rest } = theirs;
-    const { body } = await call('GET', path);
+    const { body } = await call('GET', `${path}/solutions`);
     expect(author).toBe(leaverId);
     expect(body).toEqual(rest);
     const own = `${ACTIVITIES}/${theirs._id}`;
