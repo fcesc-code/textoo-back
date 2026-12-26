@@ -10,22 +10,12 @@
     "outDir": "./dist",
     "incremental": true,
     "skipLibCheck": true,
-    "strictNullChecks": false,
-    "noImplicitAny": false,
-    "strictBindCallApply": false,
-    "noFallthroughCasesInSwitch": false,
     "moduleResolution": "nodenext",
     "rootDir": "./",
-    "strict": false,
-    "types": [
-      "node",
-      "jest"
-    ]
+    "strict": true,
+    "strictPropertyInitialization": false,
+    "noFallthroughCasesInSwitch": true,
+    "types": ["node", "jest"]
   },
-  "exclude": [
-    "node_modules",
-    "dist",
-    "keys",
-    "src/keys"
-  ]
+  "exclude": ["node_modules", "dist", "keys", "src/keys"]
 }

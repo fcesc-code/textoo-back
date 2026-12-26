@@ -15,6 +15,7 @@ import { ChangePasswordDto } from '../dtos/change-password.dto';
 import { LoginDto } from '../dtos/login.dto';
 import { AttemptsService } from '../../shared/attempts/attempts.service';
 import { clientAddress } from '../../shared/attempts/client-address';
+import type { SessionRequest } from '../interfaces/session.interface';
 
 @Controller('auth')
 export class AuthController {
@@ -25,7 +26,7 @@ export class AuthController {
 
   @Post()
   async login(
-    @Req() req,
+    @Req() req: SessionRequest,
     @Body() loginDTO: LoginDto,
   ): Promise<{ userId: string; accessToken: string }> {
     const { email, password } = loginDTO;
@@ -50,7 +51,7 @@ export class AuthController {
   @ApiBearerAuth('access_token')
   @UseGuards(AuthGuard('jwt'))
   async changePassword(
-    @Req() { user },
+    @Req() { user }: SessionRequest,
     @Body() { currentPassword, password }: ChangePasswordDto,
   ): Promise<{ userId: string; accessToken: string }> {
     await this.authService.checkCurrentPassword(user, currentPassword);

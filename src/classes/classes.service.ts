@@ -215,7 +215,7 @@ export class ClassesService {
     const joined = new Map(members.map((m) => [m.user, m.joined.getTime()]));
     const results = await this.resultsDB.findByMembers(activities, users);
     return results.filter(
-      ({ user, played }) => played.getTime() >= joined.get(user),
+      ({ user, played }) => played.getTime() >= (joined.get(user) ?? Infinity),
     );
   }
 
@@ -223,13 +223,11 @@ export class ClassesService {
   private async activities({ activities }: ClassDocument) {
     const found = await this.activitiesDB.findTitles(activities);
     const byId = new Map(found.map((a) => [String(a._id), a]));
-    return activities
-      .filter((id) => byId.has(id))
-      .map((id) => ({
-        activity: id,
-        title: byId.get(id).title,
-        type: byId.get(id).type,
-      }));
+    return activities.flatMap((id) => {
+      const activity = byId.get(id);
+      if (!activity) return [];
+      return [{ activity: id, title: activity.title, type: activity.type }];
+    });
   }
 
   private async aliases(ids: string[]): Promise<Map<string, string>> {

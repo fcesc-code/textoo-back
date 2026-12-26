@@ -23,9 +23,9 @@ export abstract class TypedActivitiesRepository<Activity, Create, Update> {
   }
 
   /** Returns null when there is no activity of this type with this id. */
-  async update(id: string, changes: Update): Promise<Activity | null> {
+  async update(id: string, changes: Update & object): Promise<Activity | null> {
     // A field can be left out of the changes, but not emptied with a null.
-    if (Object.values(changes).includes(null)) {
+    if (Object.values(changes).some((value) => value === null)) {
       throw new BadRequestException('Some values are not valid');
     }
     const document = await this.find(id);

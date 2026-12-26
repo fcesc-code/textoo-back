@@ -16,6 +16,7 @@ import { ApiBearerAuth } from '@nestjs/swagger';
 import { AttemptsService } from '../shared/attempts/attempts.service';
 import { GameAnswerInput, GameInput } from './dtos/game.dto';
 import { GamesService } from './games.service';
+import type { SessionRequest } from '../auth/interfaces/session.interface';
 
 /** The players see the game in Firestore, but only the API changes it. */
 @Controller('games')
@@ -29,12 +30,12 @@ export class GamesController {
 
   /** Those that I organize. */
   @Get()
-  async list(@Req() { user }) {
+  async list(@Req() { user }: SessionRequest) {
     return this.games.list(String(user._id));
   }
 
   @Post()
-  async create(@Req() { user }, @Body() input: GameInput) {
+  async create(@Req() { user }: SessionRequest, @Body() input: GameInput) {
     const id = String(user._id);
     await this.attempts.add([{ of: ['game', id], max: 60, minutes: 60 }]);
     return { code: await this.games.create(id, input) };
@@ -43,7 +44,7 @@ export class GamesController {
   @Put('/:code')
   @HttpCode(HttpStatus.NO_CONTENT)
   async update(
-    @Req() { user },
+    @Req() { user }: SessionRequest,
     @Param('code') code: string,
     @Body() input: GameInput,
   ) {
@@ -52,14 +53,14 @@ export class GamesController {
 
   @Delete('/:code')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async delete(@Req() { user }, @Param('code') code: string) {
+  async delete(@Req() { user }: SessionRequest, @Param('code') code: string) {
     await this.games.delete(code, String(user._id));
   }
 
   /** The time is for the clocks that are not right. */
   @Post('/:code/join')
   @HttpCode(HttpStatus.OK)
-  async join(@Req() { user }, @Param('code') code: string) {
+  async join(@Req() { user }: SessionRequest, @Param('code') code: string) {
     const id = String(user._id);
     await this.attempts.add([{ of: ['game-join', id], max: 120, minutes: 60 }]);
     return { ...(await this.games.join(code, user)), now: Date.now() };
@@ -67,20 +68,20 @@ export class GamesController {
 
   @Post('/:code/here')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async here(@Req() { user }, @Param('code') code: string) {
+  async here(@Req() { user }: SessionRequest, @Param('code') code: string) {
     await this.games.here(code, user);
   }
 
   @Post('/:code/leave')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async leave(@Req() { user }, @Param('code') code: string) {
+  async leave(@Req() { user }: SessionRequest, @Param('code') code: string) {
     await this.games.leave(code, String(user._id));
   }
 
   @Post('/:code/answer')
   @HttpCode(HttpStatus.OK)
   async answer(
-    @Req() { user },
+    @Req() { user }: SessionRequest,
     @Param('code') code: string,
     @Body() input: GameAnswerInput,
   ) {

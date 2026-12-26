@@ -11,7 +11,6 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
-import { TransformAspectActivityDto } from '../dtos/transform-aspect.activity.dto';
 import {
   CreateTransformAspectInput,
   UpdateTransformAspectInput,
@@ -22,6 +21,8 @@ import { MODELS } from '../models/activities.models';
 import { ValidActivityIdPipe } from '../pipes/valid-id-activity.pipe';
 import { ApiBearerAuth } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
+import type { Response } from 'express';
+import type { SessionRequest } from '../../auth/interfaces/session.interface';
 
 @Controller(`${MODELS.root}/${MODELS.transformAspect}`)
 export class TransformAspectActivitiesController {
@@ -31,10 +32,10 @@ export class TransformAspectActivitiesController {
   @ApiBearerAuth('access_token')
   @UseGuards(AuthGuard('jwt'))
   async createTransformAspectActivity(
-    @Req() req,
-    @Res() res,
+    @Req() req: SessionRequest,
+    @Res() res: Response,
     @Body() activity: CreateTransformAspectInput,
-  ): Promise<TransformAspectActivityDto> {
+  ): Promise<Response> {
     const data = await this.activityDB.create({
       ...activity,
       author: String(req.user._id),
@@ -49,9 +50,9 @@ export class TransformAspectActivitiesController {
   @ApiBearerAuth('access_token')
   @UseGuards(AuthGuard('jwt'), ActivityAuthorGuard)
   async deleteTransformAspectActivity(
-    @Res() res,
+    @Res() res: Response,
     @Param('activityId', ValidActivityIdPipe) activityId: string,
-  ): Promise<TransformAspectActivityDto> {
+  ): Promise<Response> {
     const data = await this.activityDB.delete(activityId);
     if (!data) throw new NotFoundException('Activity not found');
     return res.status(HttpStatus.OK).json({
@@ -64,10 +65,10 @@ export class TransformAspectActivitiesController {
   @ApiBearerAuth('access_token')
   @UseGuards(AuthGuard('jwt'), ActivityAuthorGuard)
   async updateTransformAspectActivity(
-    @Res() res,
+    @Res() res: Response,
     @Param('activityId', ValidActivityIdPipe) activityId: string,
     @Body() changes: UpdateTransformAspectInput,
-  ): Promise<TransformAspectActivityDto> {
+  ): Promise<Response> {
     const data = await this.activityDB.update(activityId, changes);
     if (!data) throw new NotFoundException('Activity not found');
     return res.status(HttpStatus.OK).json({

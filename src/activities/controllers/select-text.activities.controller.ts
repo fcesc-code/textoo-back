@@ -11,7 +11,6 @@ import {
   Res,
   UseGuards,
 } from '@nestjs/common';
-import { SelectTextActivityDto } from '../dtos/select-text-activity.dto';
 import {
   CreateSelectTextInput,
   UpdateSelectTextInput,
@@ -22,6 +21,8 @@ import { MODELS } from '../models/activities.models';
 import { ValidActivityIdPipe } from '../pipes/valid-id-activity.pipe';
 import { ApiBearerAuth } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
+import type { Response } from 'express';
+import type { SessionRequest } from '../../auth/interfaces/session.interface';
 
 @Controller(`${MODELS.root}/${MODELS.selectText}`)
 export class SelectTextActivitiesController {
@@ -31,10 +32,10 @@ export class SelectTextActivitiesController {
   @ApiBearerAuth('access_token')
   @UseGuards(AuthGuard('jwt'))
   async createSelectTextActivity(
-    @Req() req,
-    @Res() res,
+    @Req() req: SessionRequest,
+    @Res() res: Response,
     @Body() activity: CreateSelectTextInput,
-  ): Promise<SelectTextActivityDto> {
+  ): Promise<Response> {
     const data = await this.activityDB.create({
       ...activity,
       author: String(req.user._id),
@@ -49,9 +50,9 @@ export class SelectTextActivitiesController {
   @ApiBearerAuth('access_token')
   @UseGuards(AuthGuard('jwt'), ActivityAuthorGuard)
   async deleteSelectTextActivity(
-    @Res() res,
+    @Res() res: Response,
     @Param('activityId', ValidActivityIdPipe) activityId: string,
-  ): Promise<SelectTextActivityDto> {
+  ): Promise<Response> {
     const data = await this.activityDB.delete(activityId);
     if (!data) throw new NotFoundException('Activity not found');
     return res.status(HttpStatus.OK).json({
@@ -64,10 +65,10 @@ export class SelectTextActivitiesController {
   @ApiBearerAuth('access_token')
   @UseGuards(AuthGuard('jwt'), ActivityAuthorGuard)
   async updateSelectTextActivity(
-    @Res() res,
+    @Res() res: Response,
     @Param('activityId', ValidActivityIdPipe) activityId: string,
     @Body() changes: UpdateSelectTextInput,
-  ): Promise<SelectTextActivityDto> {
+  ): Promise<Response> {
     const data = await this.activityDB.update(activityId, changes);
     if (!data) throw new NotFoundException('Activity not found');
     return res.status(HttpStatus.OK).json({

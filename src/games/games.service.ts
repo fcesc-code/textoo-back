@@ -132,7 +132,9 @@ export class GamesService {
     } catch (error: any) {
       if (error?.code !== DUPLICATE_KEY) throw error;
       const saved = await this.resultsDB.findByGame(code);
-      const { points, maxPoints } = saved.find((r) => r.user === user);
+      const before = saved.find((result) => result.user === user);
+      if (!before) throw error;
+      const { points, maxPoints } = before;
       return { points, maxPoints, repeated: true };
     }
   }

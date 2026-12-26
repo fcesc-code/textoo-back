@@ -4,9 +4,9 @@ import { BestOptionActivitiesController } from './best-option.activities.control
 import { BestOptionActivitiesRepository } from '../repositories/best-option.activities.repository';
 import { SharedActivitiesRepository } from '../repositories/shared.activities.repository';
 
-const mockResponse = () => ({
+const mockResponse = (): any => ({
   status: jest.fn().mockReturnThis(),
-  json: jest.fn((body) => body),
+  json: jest.fn((body: unknown) => body),
 });
 
 describe('BestOptionActivitiesController', () => {
@@ -35,7 +35,7 @@ describe('BestOptionActivitiesController', () => {
     activities.create.mockResolvedValue(activity);
 
     const result: any = await controller.createBestOptionActivity(
-      { user: { _id: '1' } },
+      { user: { _id: '1' } } as any,
       res,
       { ...activity, author: 'someone else' },
     );

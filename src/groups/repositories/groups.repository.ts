@@ -17,7 +17,7 @@ export class GroupsRepository {
     return data;
   }
 
-  async findById(id: string): Promise<GroupDto> {
+  async findById(id: string): Promise<GroupDto | null> {
     const data = await this.GroupModel.findById(id).exec();
     return data;
   }
@@ -38,12 +38,15 @@ export class GroupsRepository {
     return aliasExists ? true : false;
   }
 
-  async delete(id: string): Promise<GroupDto> {
+  async delete(id: string): Promise<GroupDto | null> {
     const data = await this.GroupModel.findByIdAndDelete(id).exec();
     return data;
   }
 
-  async update(groupId: string, changes: UpdateGroupInput): Promise<GroupDto> {
+  async update(
+    groupId: string,
+    changes: UpdateGroupInput,
+  ): Promise<GroupDto | null> {
     // The document only accepts the fields of the schema, never operators.
     const document = await this.GroupModel.findById(groupId).exec();
     if (!document) return null;

@@ -13,7 +13,7 @@ const problemOfQuestions = (text: string, questions: any[]) => {
     if (position > text.length || isInsideTag(text, position)) {
       return `Question ${id} is not in the text`;
     }
-    if (!options.some(({ correct }) => correct)) {
+    if (!options.some(({ correct }: { correct: boolean }) => correct)) {
       return `Question ${id} has no correct option`;
     }
   }

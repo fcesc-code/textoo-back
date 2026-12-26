@@ -4,9 +4,9 @@ import { UsersController } from './users.controller';
 import { UsersRepository } from '../repositories/users.repository';
 import { AttemptsService } from '../../shared/attempts/attempts.service';
 
-const mockResponse = () => ({
+const mockResponse = (): any => ({
   status: jest.fn().mockReturnThis(),
-  json: jest.fn((body) => body),
+  json: jest.fn((body: unknown) => body),
 });
 
 describe('UsersController', () => {

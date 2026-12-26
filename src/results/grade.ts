@@ -2,6 +2,8 @@ import { ActivityType } from '../activities/dtos/activity.interfaces';
 import { ResultInput } from './dtos/result-input.dto';
 import { AnswerDetail, Grade } from './results.interfaces';
 
+type Given<Key extends keyof ResultInput> = NonNullable<ResultInput[Key]>;
+type Option = { text: string; correct: boolean };
 type Place = { start: number; end: number };
 const touch = (a: Place, b: Place) => a.start <= b.end && a.end >= b.start;
 const cut = (text: unknown) => String(text).slice(0, 200);
@@ -10,12 +12,15 @@ const count = (details: AnswerDetail[], value: string) =>
   details.filter((detail) => detail.value === value).length;
 
 /** So that choosing without knowing gives nothing on average. */
-function penaltyOf(options: any[]): number {
+function penaltyOf(options: Option[]): number {
   const right = options.filter(({ correct }) => correct).length;
   return right / (options.length - right);
 }
 
-function gradeOptions(questions: any[], choices: ResultInput['choices']) {
+function gradeOptions(
+  questions: { id: string; options: Option[] }[],
+  choices: Given<'choices'>,
+) {
   const chosen = new Map(choices.map((c) => [c.question, c.option]));
   const details = questions.map(({ id, options }): AnswerDetail => {
     const option = options[chosen.get(id) ?? -1];
@@ -42,7 +47,7 @@ function gradeOptions(questions: any[], choices: ResultInput['choices']) {
 function gradeSelections(
   text: string,
   fragments: any[],
-  selections: ResultInput['selections'],
+  selections: Given<'selections'>,
 ): Grade {
   const unique = [
     ...new Map(selections.map((s) => [`${s.start}-${s.end}`, s])).values(),
@@ -88,7 +93,10 @@ const plain = (text: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-function gradeSentences(questions: any[], texts: ResultInput['texts']): Grade {
+function gradeSentences(
+  questions: { validSolutions: string[] }[],
+  texts: Given<'texts'>,
+): Grade {
   const given = new Map(texts.map((t) => [t.question, t.text]));
   const details = questions.map(({ validSolutions }, i): AnswerDetail => {
     const question = String(i + 1);

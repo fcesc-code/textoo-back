@@ -5,6 +5,6 @@
 export function clientAddress(request: any): string {
   const forwarded = String(request.headers['x-forwarded-for'] ?? '');
   return (
-    forwarded.split(',').pop().trim() || request.socket?.remoteAddress || ''
+    forwarded.split(',').at(-1)?.trim() || request.socket?.remoteAddress || ''
   );
 }

@@ -32,11 +32,12 @@ class GamesInMemory extends GameStore {
     this.changes++;
     // As the real one, it takes a while.
     await new Promise((done) => setTimeout(done, 20));
-    if (this.games.has(code)) this.games.get(code).players = players;
+    const game = this.games.get(code);
+    if (game) game.players = players;
   }
   async close(code: string, groupScores: Game['groupScores']) {
     this.closings++;
-    const game = this.games.get(code);
+    const game = this.games.get(code)!;
     game.status.closed = true;
     game.groupScores = groupScores;
   }
@@ -80,7 +81,7 @@ describe('Games of the API', () => {
   const game = (code: string) => store.games.get(code);
   /** Moves the game in time. */
   const startAt = (code: string, seconds: number) =>
-    (game(code).status.start = inSeconds(seconds));
+    (game(code)!.status.start = inSeconds(seconds));
   const answer = (who: string, code: string, option: number, more = {}) =>
     as(who, 'POST', `/games/${code}/answer`, {
       seconds: 5,
@@ -90,7 +91,7 @@ describe('Games of the API', () => {
   const join = (who: string, code: string) =>
     as(who, 'POST', `/games/${code}/join`);
   const online = (code: string) =>
-    game(code)
+    game(code)!
       .players.filter((player) => player.online)
       .map((player) => player.userAlias.split('_')[0]);
   const until = async (ready: () => boolean) => {
@@ -189,7 +190,9 @@ describe('Games of the API', () => {
       groupScores: { participants: 0, leaderboard: [] },
     });
     const mine = await as('anna', 'GET', '/games');
-    expect(mine.body.map(({ id }) => id)).toContain(code);
+    expect(mine.body.map(({ id }: Game & { id: string }) => id)).toContain(
+      code,
+    );
     expect((await as('biel', 'GET', '/games')).body).toEqual([]);
   });
 
@@ -222,9 +225,9 @@ describe('Games of the API', () => {
       as(who, 'PUT', `/games/${code}`, input({ title: 'Another title' }));
     expect((await change('biel')).status).toBe(404);
     expect((await as('biel', 'DELETE', `/games/${code}`)).status).toBe(404);
-    expect(game(code).title).toBe('A game for all');
+    expect(game(code)!.title).toBe('A game for all');
     expect((await change('anna')).status).toBe(204);
-    expect(game(code).title).toBe('Another title');
+    expect(game(code)!.title).toBe('Another title');
     expect((await as('anna', 'DELETE', `/games/${code}`)).status).toBe(204);
     expect(game(code)).toBeUndefined();
   });
@@ -314,7 +317,7 @@ describe('Games of the API', () => {
     ]);
     expect(saved[0].seconds).toBeLessThan(15);
     // Nobody can see it until the end.
-    expect(game(code).groupScores.leaderboard).toEqual([]);
+    expect(game(code)!.groupScores.leaderboard).toEqual([]);
     startAt(code, -400);
     await join('carla', code);
     expect((await answer('carla', code, 0)).status).toBe(403);
@@ -347,8 +350,8 @@ describe('Games of the API', () => {
     await Promise.all([close(), close(), close(), close()]);
     expect(await close()).toBe(true);
     expect(store.closings - before).toBe(1);
-    expect(game(code).status.closed).toBe(true);
-    expect(game(code).groupScores).toMatchObject({
+    expect(game(code)!.status.closed).toBe(true);
+    expect(game(code)!.groupScores).toMatchObject({
       participants: 3,
       average: { correct: 50, incorrect: 50 },
       leaderboard: [
@@ -364,7 +367,7 @@ describe('Games of the API', () => {
     await join('anna', code);
     startAt(code, -301);
     expect((await answer('anna', code, 0)).status).toBe(200);
-    expect(game(code).status.closed).toBe(true);
+    expect(game(code)!.status.closed).toBe(true);
   });
 
   it('should close a game without a limit when nobody is left', async () => {
@@ -373,9 +376,9 @@ describe('Games of the API', () => {
     await join('biel', code);
     startAt(code, -10);
     await answer('anna', code, 0);
-    expect(game(code).status.closed).toBe(false);
+    expect(game(code)!.status.closed).toBe(false);
     await as('biel', 'POST', `/games/${code}/leave`);
-    expect(game(code).status.closed).toBe(true);
+    expect(game(code)!.status.closed).toBe(true);
   });
 
   it('should keep the solutions from the players until the end', async () => {
@@ -431,7 +434,7 @@ describe('Games of the API', () => {
     expect(await solutions('biel')).toBe(409);
     startAt(code, -301);
     await as('biel', 'POST', `/games/${code}/close`);
-    expect(game(code).status.closed).toBe(true);
+    expect(game(code)!.status.closed).toBe(true);
     expect(await solutions('biel')).toBe(200);
     expect(await practise('biel')).toBe(201);
     expect(await solutions('')).toBe(200);

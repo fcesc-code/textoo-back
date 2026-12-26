@@ -25,7 +25,7 @@ import { UsersRepository } from './users.repository';
 
 describe('UsersController', () => {
   let usersRepository: UsersRepository;
-  let mockedRepository;
+  let mockedRepository: any;
 
   const MOCKDATA_ALL = [
     {

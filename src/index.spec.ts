@@ -67,7 +67,9 @@ describe('api function', () => {
 
     const { __endpoint } = http.listeners('request')[0] as any;
     expect(
-      __endpoint.secretEnvironmentVariables.map(({ key }) => key).sort(),
+      __endpoint.secretEnvironmentVariables
+        .map((secret: { key: string }) => secret.key)
+        .sort(),
     ).toEqual(['MONGODB_URI', 'SECRET_KEY']);
   });
 });

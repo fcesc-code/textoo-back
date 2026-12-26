@@ -1,4 +1,8 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 
@@ -21,11 +25,13 @@ export class AuthService {
   ): Promise<boolean> {
     const user = await this.usersDB.findByEmail(emailInput);
     if (user) return await this.validatePassword(passwordInput, user.password);
-    return null;
+    return false;
   }
 
   async generateAccessToken(email: string) {
     const user = await this.usersDB.findByEmail(email);
+    // Deleted since its password was checked.
+    if (!user) throw new UnauthorizedException();
     const payload: JWTPayload = {
       _id: user._id.toString(),
       sessionVersion: user.sessionVersion ?? 0,

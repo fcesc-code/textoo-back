@@ -11,7 +11,7 @@ describe('AuthController', () => {
     generateAccessToken: jest.fn(),
   };
   const attempts = { add: jest.fn(), forgive: jest.fn() };
-  const REQUEST = { headers: { 'x-forwarded-for': '10.0.0.1, 10.0.0.2' } };
+  const REQUEST: any = { headers: { 'x-forwarded-for': '10.0.0.1, 10.0.0.2' } };
   let controller: AuthController;
 
   beforeEach(async () => {

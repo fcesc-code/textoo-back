@@ -4,15 +4,14 @@ import { AppModule } from './app.module';
 import { SETTINGS } from './shared/settings';
 import * as functions from 'firebase-functions/v1';
 import express from 'express';
-// import * as compression from 'compression';
-// import cors from 'cors';
 
 const server = express();
 
 const WHITELIST = ['https://textoo-fcd1f.web.app', 'http://localhost:4200'];
+type AllowOrigin = (error: Error | null, allow?: boolean) => void;
 const corsOptions = {
   // requests without origin (same site, curl, server to server) are allowed
-  origin: (origin, callback) =>
+  origin: (origin: string | undefined, callback: AllowOrigin) =>
     callback(null, !origin || WHITELIST.includes(origin)),
   allowedHeaders: [
     'origin',
@@ -25,39 +24,11 @@ const corsOptions = {
     'observe',
     'referer',
   ],
-  // optionSuccessStatus: 200,
   credentials: true,
   methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
   preflightContinue: false,
   optionSuccessStatus: 200,
 };
-// const corsOptions = {
-//   origin: function (origin, callback) {
-//     console.log(origin);
-//     if (WHITELIST.filter((x) => x && x.startsWith(origin))) {
-//       console.log('The CORS policy for this site allow access from ', origin);
-//       callback(null, true);
-//     } else {
-//       console.log(
-//         '\n\n\nThe CORS policy for this site does not allow access from ',
-//         origin,
-//       );
-//       callback(
-//         new Error(
-//           '\n\n\n\n\n The CORS policy for this site does not allow access from ' +
-//             origin,
-//         ),
-//         false,
-//       );
-//     }
-//   },
-//   allowedHeaders:
-//     'X-Requested-With, X-HTTP-Method-Override, Content-Type, Accept, Observe',
-//   methods: 'GET, OPTIONS',
-//   credentials: true,
-//   preflightContinue: true,
-//   optionsSuccessStatus: 200,
-// };
 
 export const createNestServer = async (
   expressInstance: express.Application,
@@ -67,15 +38,7 @@ export const createNestServer = async (
     new ExpressAdapter(expressInstance),
   );
 
-  // app.use(compression());
-
   app.enableCors(corsOptions);
-  // app.enableCors();
-  // app.enableCors({ origin: true });
-  // app.enableCors({
-  //   origin: '*',
-  //   allowedHeaders: '*',
-  // });
 
   await app.init();
   return app;

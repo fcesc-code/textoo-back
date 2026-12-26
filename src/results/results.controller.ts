@@ -30,6 +30,7 @@ import {
   totals,
   trend,
 } from './statistics';
+import type { SessionRequest } from '../auth/interfaces/session.interface';
 
 @Controller('results')
 @ApiBearerAuth('access_token')
@@ -44,7 +45,7 @@ export class ResultsController {
   ) {}
 
   @Post()
-  async create(@Req() { user }, @Body() input: ResultInput) {
+  async create(@Req() { user }: SessionRequest, @Body() input: ResultInput) {
     const id = String(user._id);
     await this.attempts.add([{ of: ['result', id], max: 300, minutes: 60 }]);
     const activity: any = await this.activitiesDB.findById(input.activityId);
@@ -57,7 +58,7 @@ export class ResultsController {
 
   /** The progress of who asks for it. */
   @Get('/me')
-  async getMine(@Req() { user }) {
+  async getMine(@Req() { user }: SessionRequest) {
     const results = await this.resultsDB.findByUser(String(user._id));
     return {
       totals: totals(results),
@@ -84,7 +85,7 @@ export class ResultsController {
 
   /** How others do in the activities of who asks for it, without names. */
   @Get('/authored')
-  async getAuthored(@Req() { user }, @Query() period: Period) {
+  async getAuthored(@Req() { user }: SessionRequest, @Query() period: Period) {
     const id = String(user._id);
     const activities = await this.activitiesDB.findByUserId(id);
     const results = await this.resultsDB.findByActivities(
@@ -102,7 +103,7 @@ export class ResultsController {
 
   @Get('/authored/:id')
   async getAuthoredActivity(
-    @Req() { user },
+    @Req() { user }: SessionRequest,
     @Param('id') activityId: string,
     @Query() period: Period,
   ) {

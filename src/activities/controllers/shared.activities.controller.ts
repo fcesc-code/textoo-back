@@ -17,6 +17,8 @@ import { AuthGuard } from '@nestjs/passport';
 import { OptionalSessionGuard } from '../../auth/guards/optional-session.guard';
 import { isComplete, withoutSolutions } from '../services/without-solutions';
 import { SolutionsService } from '../services/solutions.service';
+import type { Response } from 'express';
+import type { SessionRequest } from '../../auth/interfaces/session.interface';
 
 @Controller(`${MODELS.root}`)
 export class SharedActivitiesController {
@@ -26,7 +28,7 @@ export class SharedActivitiesController {
   ) {}
 
   @Get('/all')
-  async getAll(@Res() res): Promise<ActivityDto[]> {
+  async getAll(@Res() res: Response): Promise<Response> {
     const data = await this.activityDB.findAll();
     return res
       .status(HttpStatus.OK)
@@ -36,9 +38,9 @@ export class SharedActivitiesController {
   /** Like the list of all of them, for everybody. */
   @Get('/:activityId')
   async getById(
-    @Res() res,
+    @Res() res: Response,
     @Param('activityId', ValidActivityIdPipe) activityId: string,
-  ): Promise<ActivityDto> {
+  ): Promise<Response> {
     const data = await this.activityDB.findById(activityId);
     if (!data) throw new NotFoundException('Activity not found');
     return res.status(HttpStatus.OK).json(withoutSolutions(data));
@@ -48,9 +50,9 @@ export class SharedActivitiesController {
   @ApiBearerAuth('access_token')
   @UseGuards(AuthGuard('jwt'))
   async getByType(
-    @Res() res,
+    @Res() res: Response,
     @Param('type') type: string,
-  ): Promise<ActivityDto[]> {
+  ): Promise<Response> {
     const data = await this.activityDB.findByType(type);
     if (!data) {
       return res.status(HttpStatus.NOT_FOUND).json({
@@ -64,9 +66,9 @@ export class SharedActivitiesController {
   @ApiBearerAuth('access_token')
   @UseGuards(AuthGuard('jwt'))
   async getByUserId(
-    @Res() res,
+    @Res() res: Response,
     @Param('userId') userId: string,
-  ): Promise<ActivityDto[]> {
+  ): Promise<Response> {
     const data = await this.activityDB.findByUserId(userId);
     if (!data) {
       return res.status(HttpStatus.NOT_FOUND).json({
@@ -80,9 +82,9 @@ export class SharedActivitiesController {
   @ApiBearerAuth('access_token')
   @UseGuards(AuthGuard('jwt'))
   async getByKeyword(
-    @Res() res,
+    @Res() res: Response,
     @Param('keyword') keyword: string,
-  ): Promise<ActivityDto[]> {
+  ): Promise<Response> {
     const data = await this.activityDB.findByKeyword(keyword);
     if (!data) {
       return res.status(HttpStatus.NOT_FOUND).json({
@@ -96,9 +98,9 @@ export class SharedActivitiesController {
   @ApiBearerAuth('access_token')
   @UseGuards(AuthGuard('jwt'))
   async getByLanguage(
-    @Res() res,
+    @Res() res: Response,
     @Param('language') language: string,
-  ): Promise<ActivityDto[]> {
+  ): Promise<Response> {
     const data = await this.activityDB.findByLanguage(language);
     if (!data) {
       return res.status(HttpStatus.NOT_FOUND).json({
@@ -112,9 +114,9 @@ export class SharedActivitiesController {
   @ApiBearerAuth('access_token')
   @UseGuards(AuthGuard('jwt'))
   async getByTitle(
-    @Res() res,
+    @Res() res: Response,
     @Param('title') title: string,
-  ): Promise<ActivityDto[]> {
+  ): Promise<Response> {
     const data = await this.activityDB.findByTitle(title);
     if (!data) {
       return res.status(HttpStatus.NOT_FOUND).json({
@@ -128,7 +130,7 @@ export class SharedActivitiesController {
   @Get('/:activityId/solutions')
   @UseGuards(OptionalSessionGuard)
   async getSolutions(
-    @Req() { user },
+    @Req() { user }: SessionRequest,
     @Param('activityId', ValidActivityIdPipe) activityId: string,
   ): Promise<ActivityDto> {
     const activity: any = await this.activityDB.findById(activityId);

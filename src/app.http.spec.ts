@@ -451,7 +451,9 @@ describe('API', () => {
     expect(created.status).toBe(201);
     const id = created.body.activity._id;
     const titles = async (path: string) =>
-      (await call('GET', `/activities/${path}`)).body.map(({ title }) => title);
+      (await call('GET', `/activities/${path}`)).body.map(
+        (a: { title: string }) => a.title,
+      );
     expect(await titles('all')).toEqual(['A title']);
     expect(await titles('byType/best_option')).toEqual(['A title']);
     expect(await titles(`byUser/${userId}`)).toEqual(['A title']);
