@@ -18,7 +18,6 @@ describe('API', () => {
   const USER = {
     alias: 'anna1',
     avatar: '',
-    activeGroups: [],
     roles: ['teacher'],
     likedActivities: [],
     preferences: { language: 'ca' },
@@ -107,10 +106,6 @@ describe('API', () => {
     ['PUT', `/users/${UNKNOWN}`],
     ['POST', '/account/delete'],
     ['PUT', '/auth/password'],
-    ['GET', '/groups/all'],
-    ['GET', `/records/${UNKNOWN}`],
-    ['POST', '/groups'],
-    ['POST', '/records'],
     ['POST', '/results'],
     ['GET', '/results/me'],
     ['GET', '/classes'],
@@ -314,33 +309,24 @@ describe('API', () => {
     expect((await attempt(PASSWORD)).status).toBe(429);
   });
 
-  it('should change only the own groups and activities', async () => {
+  it('should change only the own activities', async () => {
     const mine = token;
     token = otherToken;
-    const group = await call('POST', '/groups', { alias: 'g2', owner: userId });
     const activity = await call('POST', ACTIVITIES, {
       ...BEST_OPTION,
       author: userId,
     });
-    expect(group.body.group.owner).toBe(otherId);
     expect(activity.body.activity.author).toBe(otherId);
-    const paths = [
-      `/groups/${group.body.group._id}`,
-      `${ACTIVITIES}/${activity.body.activity._id}`,
-    ];
+    const path = `${ACTIVITIES}/${activity.body.activity._id}`;
     token = mine;
-    for (const path of paths) {
-      expect((await call('PUT', path, {})).status).toBe(403);
-      expect((await call('DELETE', path)).status).toBe(403);
-    }
+    expect((await call('PUT', path, {})).status).toBe(403);
+    expect((await call('DELETE', path)).status).toBe(403);
     token = otherToken;
     const changes = { author: userId, $set: { author: userId } };
-    const changed = await call('PUT', paths[1], changes);
+    const changed = await call('PUT', path, changes);
     expect(changed.body.activity.author).toBe(otherId);
     expect(changed.body.activity.title).toBe(ACTIVITY.title);
-    for (const path of paths) {
-      expect((await call('DELETE', path)).status).toBe(200);
-    }
+    expect((await call('DELETE', path)).status).toBe(200);
   });
 
   it('should answer 400 to an id that is not valid', async () => {
@@ -358,20 +344,6 @@ describe('API', () => {
     const other = { ...USER, alias: 'other' };
     expect((await call('POST', '/users', USER)).status).toBe(400);
     expect((await call('POST', '/users', other)).status).toBe(400);
-  });
-
-  it('should create, change and delete groups', async () => {
-    const GROUP = { alias: 'g', name: 'group', users: [], activities: [] };
-    const created = await call('POST', '/groups', GROUP);
-    expect(created.status).toBe(201);
-    expect((await call('POST', '/groups', GROUP)).status).toBe(400);
-    const path = `/groups/${created.body.group._id}`;
-    expect((await call('GET', path)).body.alias).toBe('g');
-    const changed = await call('PUT', path, { alias: 'h' });
-    expect(changed.body.group.alias).toBe('h');
-    expect((await call('GET', '/groups/all')).body.length).toBe(1);
-    expect((await call('DELETE', path)).status).toBe(200);
-    expect((await call('GET', '/groups/all')).body.length).toBe(0);
   });
 
   it.each([
@@ -520,21 +492,6 @@ describe('API', () => {
     expect((await call('GET', `/activities/${id}`)).body.title).toBe('Changed');
     expect((await call('DELETE', `${root}/${id}`)).status).toBe(200);
     expect(await titles('all')).toEqual([]);
-  });
-
-  it('should create, change and delete records', async () => {
-    const RECORD = { _id: otherId, activitiesRecord: [] };
-    const path = `/records/${userId}`;
-    expect((await call('GET', path)).status).toBe(404);
-    expect((await call('POST', '/records', RECORD)).status).toBe(201);
-    expect((await call('POST', '/records', RECORD)).status).toBe(400);
-    expect((await call('GET', `/records/${otherId}`)).status).toBe(403);
-    expect((await call('GET', path)).status).toBe(200);
-    expect((await call('PUT', path, { activitiesRecord: [] })).status).toBe(
-      200,
-    );
-    expect((await call('DELETE', path)).status).toBe(200);
-    expect((await call('DELETE', path)).status).toBe(400);
   });
 
   it('should let anybody open an activity, but not change it', async () => {
@@ -762,17 +719,23 @@ describe('API', () => {
     token = (await call('POST', '/auth', LEAVER)).body.accessToken;
     const leaving = token;
     const theirs = (await call('POST', ACTIVITIES, BEST_OPTION)).body.activity;
-    await call('POST', '/records', { activitiesRecord: [] });
+    // What the first versions kept.
+    const groups = app.get(getConnectionToken('groups')).collection('groups');
+    const records = app
+      .get(getConnectionToken('records'))
+      .collection('records');
+    const users = [leaverId, userId];
+    await records.insertMany([{ _id: leaverId }, { _id: userId }]);
+    await groups.insertMany([
+      { _id: 'owned', owner: leaverId, users },
+      { _id: 'joined', owner: userId, users },
+    ]);
     await call('POST', '/results', { activityId: theirs._id, seconds: 1 });
     const leaverClass = await call('POST', '/classes', { name: 'Theirs' });
-    const users = [leaverId, userId];
-    const owned = await call('POST', '/groups', { alias: 'owned', users });
     token = mine;
     const other = (
       await call('POST', SELECT_TEXT, { ...ACTIVITY, positions: POSITIONS })
     ).body.activity;
-    const joined = await call('POST', '/groups', { alias: 'joined', users });
-    expect(owned.status + joined.status).toBe(402);
 
     // Not without the right password: everything stays as it was.
     token = leaving;
@@ -798,18 +761,12 @@ describe('API', () => {
     expect((await call('GET', `/activities/${other._id}`)).body.author).toBe(
       userId,
     );
-    const group = async ({
-      body: {
-        group: { _id },
-      },
-    }: any) => (await call('GET', `/groups/${_id}`)).body;
-    expect((await group(owned)).owner).toBeUndefined();
-    expect((await group(owned)).users).toEqual([userId]);
-    expect((await group(joined)).owner).toBe(userId);
-    expect((await group(joined)).users).toEqual([userId]);
-    const records = app.get(getConnectionToken('records'));
-    const { records: record, results } = records.models;
-    expect(await record.countDocuments({ _id: leaverId })).toBe(0);
+    expect(await groups.find().sort({ _id: 1 }).toArray()).toEqual([
+      { _id: 'joined', owner: userId, users: [userId] },
+      { _id: 'owned', users: [userId] },
+    ]);
+    expect(await records.find().toArray()).toEqual([{ _id: userId }]);
+    const { results } = app.get(getConnectionToken('records')).models;
     expect(await results.countDocuments({ user: leaverId })).toBe(0);
     expect(leaverClass.status).toBe(201);
     const { classes } = app.get(getConnectionToken('groups')).models;

@@ -120,7 +120,6 @@ describe('Games of the API', () => {
       const person = {
         alias: `${name}_1`,
         avatar: '',
-        activeGroups: [],
         roles: ['student'],
         likedActivities: [],
         preferences: { language: 'ca' },

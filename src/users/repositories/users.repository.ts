@@ -54,7 +54,6 @@ export class UsersRepository {
 
   async create(user: CreateUserInput): Promise<UserDto> {
     const userWithId: UserDto = this.addId({
-      activeGroups: [],
       likedActivities: [],
       preferences: { language: SupportedLanguages.CA },
       ...user,

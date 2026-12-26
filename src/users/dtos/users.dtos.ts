@@ -11,9 +11,6 @@ export abstract class NewUserDto {
   readonly avatar: string;
 
   @ApiProperty()
-  readonly activeGroups: string[];
-
-  @ApiProperty()
   readonly roles: UserRoles[];
 
   @ApiProperty()
@@ -31,7 +28,6 @@ export abstract class NewUserDto {
   constructor({
     alias,
     avatar,
-    activeGroups,
     roles,
     likedActivities,
     preferences,
@@ -40,7 +36,6 @@ export abstract class NewUserDto {
   }: Omit<UserConstructor, '_id'>) {
     this.alias = alias;
     this.avatar = avatar;
-    this.activeGroups = activeGroups;
     this.roles = roles;
     this.likedActivities = likedActivities;
     this.preferences = preferences;
@@ -59,7 +54,6 @@ export class UserDto extends NewUserDto {
     _id,
     alias,
     avatar,
-    activeGroups,
     roles,
     likedActivities,
     preferences,
@@ -69,7 +63,6 @@ export class UserDto extends NewUserDto {
     super({
       alias,
       avatar,
-      activeGroups,
       roles,
       likedActivities,
       preferences,
@@ -96,7 +89,6 @@ export interface UserConstructor {
   _id: Types.ObjectId;
   alias: string;
   avatar: string;
-  activeGroups: string[];
   roles: UserRoles[];
   likedActivities: string[];
   preferences: Preferences;
