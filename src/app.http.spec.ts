@@ -99,7 +99,6 @@ describe('API', () => {
   });
 
   it.each([
-    ['GET', '/users/all'],
     ['GET', `/users/${UNKNOWN}`],
     ['PUT', `/users/${UNKNOWN}`],
     ['POST', '/account/delete'],
@@ -132,7 +131,6 @@ describe('API', () => {
 
   it('should never send the passwords', async () => {
     const answers = [
-      await call('GET', '/users/all'),
       await call('GET', `/users/${userId}`),
       await call('PUT', `/users/${userId}`, { avatar: 'new' }),
     ];
@@ -215,12 +213,10 @@ describe('API', () => {
     expect((await call('POST', '/auth', OTHER)).status).toBe(201);
   });
 
-  it('should show only the alias and the avatar of the others', async () => {
-    const { body } = await call('GET', '/users/all');
-    expect(body.length).toBe(2);
-    for (const user of body) {
-      expect(Object.keys(user).sort()).toEqual(['_id', 'alias', 'avatar']);
-    }
+  it('should not list the users', async () => {
+    const { status, body } = await call('GET', '/users/all');
+    expect(status).toBe(403);
+    expect(JSON.stringify(body)).not.toContain('alias');
   });
 
   it('should not let people choose their role', async () => {

@@ -19,15 +19,6 @@ export class UsersRepository {
     private UserModel: Model<UserDto>,
   ) {}
 
-  /** Only what is needed to choose someone, never the emails. */
-  async findAll(): Promise<PublicUser[]> {
-    const data = await this.UserModel.find()
-      .select('alias avatar')
-      .lean<PublicUser[]>()
-      .exec();
-    return data;
-  }
-
   async findAliases(ids: string[]): Promise<PublicUser[]> {
     return this.UserModel.find({ _id: { $in: ids } })
       .select('alias')
@@ -35,6 +26,7 @@ export class UsersRepository {
       .exec();
   }
 
+  /** Only what is needed to recognise someone, never the emails. */
   async findPublic(ids: string[]): Promise<PublicUser[]> {
     return this.UserModel.find({ _id: { $in: ids } })
       .select('alias avatar')

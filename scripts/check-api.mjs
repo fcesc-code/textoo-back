@@ -4,6 +4,7 @@
  *   node scripts/check-api.mjs https://europe-west1-textoo-backend.cloudfunctions.net/api
  */
 const url = process.argv[2];
+const SOMEBODY = 'a'.repeat(24);
 
 const get = (path, headers = {}) =>
   fetch(url + path, { headers, signal: AbortSignal.timeout(60_000) });
@@ -31,12 +32,13 @@ const checks = {
     );
   },
   'the users need a session': async () =>
-    (await get('/users/all')).status === 401,
+    (await get(`/users/${SOMEBODY}`)).status === 401,
   'the classes need a session': async () =>
     (await get('/classes')).status === 401,
   'the games need a session': async () => (await get('/games')).status === 401,
   'a false session is refused': async () =>
-    (await get('/users/all', { Authorization: 'Bearer false' })).status === 401,
+    (await get(`/users/${SOMEBODY}`, { Authorization: 'Bearer false' }))
+      .status === 401,
 };
 
 /** A new version can take a while to start. */

@@ -33,14 +33,6 @@ export class UsersController {
     private attempts: AttemptsService,
   ) {}
 
-  @Get('/all')
-  @ApiBearerAuth('access_token')
-  @UseGuards(AuthGuard('jwt'))
-  async getAll(@Res() res: Response): Promise<Response> {
-    const data = await this.userDB.findAll();
-    return res.status(HttpStatus.OK).json(data);
-  }
-
   @Get('/:userId')
   @ApiBearerAuth('access_token')
   @UseGuards(AuthGuard('jwt'), OwnIdGuard('userId'))
