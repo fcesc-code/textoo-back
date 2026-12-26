@@ -55,13 +55,6 @@ export class CreateUserInput {
   @IsArray()
   @ArrayMaxSize(1000)
   @IsString({ each: true })
-  activeGroups?: string[];
-
-  @ApiProperty()
-  @IsOptional()
-  @IsArray()
-  @ArrayMaxSize(1000)
-  @IsString({ each: true })
   likedActivities?: string[];
 }
 

@@ -12,9 +12,7 @@ import { setting } from './shared/settings';
 import { AccountModule } from './account/account.module';
 import { ActivitiesModule } from './activities/activities.module';
 import { UsersModule } from './users/users.module';
-import { GroupsModule } from './groups/groups.module';
 import { AuthModule } from './auth/auth.module';
-import { RecordsModule } from './records/records.module';
 import { ClassesModule } from './classes/classes.module';
 import { GamesModule } from './games/games.module';
 import { ResultsModule } from './results/results.module';
@@ -41,9 +39,7 @@ import { createValidationPipe } from './shared/validation/validation.pipe';
       }),
     ),
     UsersModule,
-    GroupsModule,
     ActivitiesModule,
-    RecordsModule,
     AuthModule,
     AccountModule,
     ResultsModule,
