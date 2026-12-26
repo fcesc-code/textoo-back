@@ -70,6 +70,11 @@
     "typescript": "~6.0.0",
     "typescript-eslint": "^8.77.0"
   },
+  "overrides": {
+    "glob": "14.0.9",
+    "minimatch@^9.0.0": "11.0.22",
+    "minimatch@^10.0.0": "11.0.22"
+  },
   "jest": {
     "moduleFileExtensions": [
       "js",
