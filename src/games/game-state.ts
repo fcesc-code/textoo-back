@@ -1,6 +1,6 @@
 import { Result } from '../results/results.interfaces';
 import { Game, GroupScore, Player } from './game.interfaces';
-import { GamePlayer } from './players.repository';
+import { GamePlayer, GameTerm } from './players.repository';
 
 /** What is sent at the last moment can take a while to arrive. */
 export const EXTRA_TIME = 10_000;
@@ -27,8 +27,18 @@ const endOf = (game: Game) => startOf(game) + game.status.maxTime * 1000;
 export const hasStarted = (game: Game, now = Date.now()) =>
   startOf(game) <= now;
 
-/** The documents about the players are not needed long after it. */
-export const forgetAt = (game: Game) => new Date(endOf(game) + 30 * 86_400_000);
+/** A game without a limit can stay open for ever. */
+const LONGEST = 86_400_000;
+
+export const termOf = (game: Game): GameTerm => ({
+  activity: game.info.activityId,
+  from: new Date(startOf(game)),
+  until: new Date(
+    game.status.maxTime ? endOf(game) + EXTRA_TIME : startOf(game) + LONGEST,
+  ),
+  // The documents about the players are not needed long after it.
+  expires: new Date(endOf(game) + 30 * 86_400_000),
+});
 
 /** Nobody can come in any more. */
 export const isOver = (game: Game, now = Date.now()) =>

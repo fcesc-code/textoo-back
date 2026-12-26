@@ -18,10 +18,10 @@ import { GameAnswerInput, GameInput, MAX_PLAYERS } from './dtos/game.dto';
 import {
   acceptsAnswers,
   canClose,
-  forgetAt,
   hasStarted,
   isOver,
   scoresOf,
+  termOf,
   toPlayer,
 } from './game-state';
 import { GameStore } from './game-store';
@@ -90,7 +90,7 @@ export class GamesService {
     if (!known && players.length >= MAX_PLAYERS) {
       throw new ConflictException('This game is full');
     }
-    await this.players.add(code, user, forgetAt(game));
+    await this.players.add(code, user, termOf(game));
     await this.showPlayers(code);
     return { answered };
   }
@@ -148,6 +148,7 @@ export class GamesService {
       const players = await this.players.findByGame(code);
       const marks = await this.resultsDB.findByGame(code);
       await this.store.close(code, scoresOf(players, marks));
+      await this.players.release(code);
     });
     return { closed: true };
   }
@@ -178,7 +179,7 @@ export class GamesService {
 
   private async invite(code: string, game: Game, users: PublicUser[]) {
     if (!users.length) return;
-    await this.players.invite(code, users, forgetAt(game));
+    await this.players.invite(code, users, termOf(game));
     await this.showPlayers(code);
   }
 
