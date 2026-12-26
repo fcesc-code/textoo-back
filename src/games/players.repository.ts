@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { DB_GROUPS_COLLECTION } from '../shared/constants/collections';
 import { PublicUser } from '../users/repositories/users.repository';
 import { PLAYERS } from './players.schema';
 
@@ -30,7 +29,7 @@ export interface GamePlayer {
 @Injectable()
 export class PlayersRepository {
   constructor(
-    @InjectModel(PLAYERS, DB_GROUPS_COLLECTION)
+    @InjectModel(PLAYERS)
     private PlayerModel: Model<
       GamePlayer & GameTerm & { game: string; seen?: Date }
     >,

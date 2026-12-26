@@ -10,7 +10,6 @@ import {
   UpdateTransformAspectInput,
 } from '../dtos/activity-input.dtos';
 import { TypedActivitiesRepository } from './typed.activities.repository';
-import { DB_ACTIVITIES_COLLECTION } from '../../shared/constants/collections';
 
 @Injectable()
 export class TransformAspectActivitiesRepository extends TypedActivitiesRepository<
@@ -19,7 +18,7 @@ export class TransformAspectActivitiesRepository extends TypedActivitiesReposito
   UpdateTransformAspectInput
 > {
   constructor(
-    @InjectModel(MODELS.transformAspect, DB_ACTIVITIES_COLLECTION)
+    @InjectModel(MODELS.transformAspect)
     model: Model<TransformAspectActivityDto>,
     activitiesService: SharedActivitiesService,
   ) {

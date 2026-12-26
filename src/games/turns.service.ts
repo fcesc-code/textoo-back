@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { DB_GROUPS_COLLECTION } from '../shared/constants/collections';
 import { TURNS } from './turns.schema';
 
 /** If who does it fails without saying it, somebody else can start then. */
@@ -18,7 +17,7 @@ const PAUSE = 250;
 @Injectable()
 export class TurnsService {
   constructor(
-    @InjectModel(TURNS, DB_GROUPS_COLLECTION)
+    @InjectModel(TURNS)
     private TurnModel: Model<{
       _id: string;
       asked: number;

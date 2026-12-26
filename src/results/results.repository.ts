@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { DB_RECORDS_COLLECTION } from '../shared/constants/collections';
 import { Result } from './results.interfaces';
 import { RESULTS } from './results.schema';
 
@@ -11,7 +10,7 @@ const MAX_RESULTS = 5000;
 @Injectable()
 export class ResultsRepository {
   constructor(
-    @InjectModel(RESULTS, DB_RECORDS_COLLECTION)
+    @InjectModel(RESULTS)
     private ResultModel: Model<Result>,
   ) {}
 

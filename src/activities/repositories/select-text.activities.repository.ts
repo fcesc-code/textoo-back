@@ -10,7 +10,6 @@ import {
   UpdateSelectTextInput,
 } from '../dtos/activity-input.dtos';
 import { TypedActivitiesRepository } from './typed.activities.repository';
-import { DB_ACTIVITIES_COLLECTION } from '../../shared/constants/collections';
 
 @Injectable()
 export class SelectTextActivitiesRepository extends TypedActivitiesRepository<
@@ -19,7 +18,7 @@ export class SelectTextActivitiesRepository extends TypedActivitiesRepository<
   UpdateSelectTextInput
 > {
   constructor(
-    @InjectModel(MODELS.selectText, DB_ACTIVITIES_COLLECTION)
+    @InjectModel(MODELS.selectText)
     model: Model<SelectTextActivityDto>,
     activitiesService: SharedActivitiesService,
   ) {

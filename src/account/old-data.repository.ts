@@ -1,10 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection } from 'mongoose';
-import {
-  DB_GROUPS_COLLECTION,
-  DB_RECORDS_COLLECTION,
-} from '../shared/constants/collections';
 
 /** What the first versions kept: a group or a record, with texts as ids. */
 interface OldDocument {
@@ -19,17 +15,14 @@ interface OldDocument {
  */
 @Injectable()
 export class OldDataRepository {
-  constructor(
-    @InjectConnection(DB_GROUPS_COLLECTION) private groupsDB: Connection,
-    @InjectConnection(DB_RECORDS_COLLECTION) private recordsDB: Connection,
-  ) {}
+  constructor(@InjectConnection() private db: Connection) {}
 
   /** The groups stay for the other people in them. */
   async removeUser(user: string): Promise<void> {
-    const groups = this.groupsDB.collection<OldDocument>('groups');
+    const groups = this.db.collection<OldDocument>('groups');
     await groups.updateMany({ users: user }, { $pull: { users: user } });
     await groups.updateMany({ owner: user }, { $unset: { owner: 1 } });
-    const records = this.recordsDB.collection<OldDocument>('records');
+    const records = this.db.collection<OldDocument>('records');
     await records.deleteOne({ _id: user });
   }
 }

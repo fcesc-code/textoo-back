@@ -2,12 +2,6 @@ import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
-import {
-  DB_ACTIVITIES_COLLECTION,
-  DB_GROUPS_COLLECTION,
-  DB_USERS_COLLECTION,
-  DB_RECORDS_COLLECTION,
-} from './shared/constants/collections';
 import { setting } from './shared/settings';
 import { AccountModule } from './account/account.module';
 import { ActivitiesModule } from './activities/activities.module';
@@ -27,17 +21,11 @@ import { createValidationPipe } from './shared/validation/validation.pipe';
       isGlobal: true,
       expandVariables: true,
     }),
-    ...[
-      DB_ACTIVITIES_COLLECTION,
-      DB_GROUPS_COLLECTION,
-      DB_USERS_COLLECTION,
-      DB_RECORDS_COLLECTION,
-    ].map((connectionName) =>
-      MongooseModule.forRootAsync({
-        connectionName,
-        useFactory: () => ({ uri: setting('MONGODB_URI') }),
-      }),
-    ),
+    MongooseModule.forRootAsync({
+      // Each instance of the API has its own connections, and the database
+      // only takes some hundreds.
+      useFactory: () => ({ uri: setting('MONGODB_URI'), maxPoolSize: 10 }),
+    }),
     UsersModule,
     ActivitiesModule,
     AuthModule,

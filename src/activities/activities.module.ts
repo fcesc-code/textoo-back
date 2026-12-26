@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
 import { PlayersModule } from '../games/players.module';
-import { DB_ACTIVITIES_COLLECTION } from '../shared/constants/collections';
 import { MODELS } from './models/activities.models';
 
 import { BestOptionActivitySchema } from './schemas/best-option.activity.schema';
@@ -27,27 +26,24 @@ import { SolutionsService } from './services/solutions.service';
 @Module({
   imports: [
     PlayersModule,
-    MongooseModule.forFeature(
-      [
-        {
-          name: MODELS.bestOption,
-          schema: BestOptionActivitySchema,
-        },
-        {
-          name: MODELS.selectText,
-          schema: SelectTextActivitySchema,
-        },
-        {
-          name: MODELS.transformAspect,
-          schema: TransformAspectActivitySchema,
-        },
-        {
-          name: MODELS.shared,
-          schema: SharedActivitySchema,
-        },
-      ],
-      DB_ACTIVITIES_COLLECTION,
-    ),
+    MongooseModule.forFeature([
+      {
+        name: MODELS.bestOption,
+        schema: BestOptionActivitySchema,
+      },
+      {
+        name: MODELS.selectText,
+        schema: SelectTextActivitySchema,
+      },
+      {
+        name: MODELS.transformAspect,
+        schema: TransformAspectActivitySchema,
+      },
+      {
+        name: MODELS.shared,
+        schema: SharedActivitySchema,
+      },
+    ]),
   ],
   controllers: [
     BestOptionActivitiesController,

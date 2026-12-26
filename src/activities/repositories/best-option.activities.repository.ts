@@ -10,7 +10,6 @@ import {
   UpdateBestOptionInput,
 } from '../dtos/activity-input.dtos';
 import { TypedActivitiesRepository } from './typed.activities.repository';
-import { DB_ACTIVITIES_COLLECTION } from '../../shared/constants/collections';
 
 @Injectable()
 export class BestOptionActivitiesRepository extends TypedActivitiesRepository<
@@ -19,7 +18,7 @@ export class BestOptionActivitiesRepository extends TypedActivitiesRepository<
   UpdateBestOptionInput
 > {
   constructor(
-    @InjectModel(MODELS.bestOption, DB_ACTIVITIES_COLLECTION)
+    @InjectModel(MODELS.bestOption)
     model: Model<BestOptionActivityDto>,
     activitiesService: SharedActivitiesService,
   ) {

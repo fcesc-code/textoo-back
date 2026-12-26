@@ -5,7 +5,6 @@ import { ActivityDto, CommonActivityDto } from '../dtos/activities.dto';
 import { ActivityType } from '../dtos/activity.interfaces';
 import { SupportedLanguages } from './../../shared/interfaces/global.interfaces';
 import { MODELS } from '../models/activities.models';
-import { DB_ACTIVITIES_COLLECTION } from '../../shared/constants/collections';
 
 /** What the lists show. The texts are asked for one by one, to play them. */
 const LISTED =
@@ -19,7 +18,7 @@ export type ListedActivity = Pick<
 @Injectable()
 export class SharedActivitiesRepository {
   constructor(
-    @InjectModel(MODELS.shared, DB_ACTIVITIES_COLLECTION)
+    @InjectModel(MODELS.shared)
     private ActivityModel: Model<CommonActivityDto>,
   ) {}
 

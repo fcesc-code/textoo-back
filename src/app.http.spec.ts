@@ -77,10 +77,8 @@ describe('API', () => {
     await app.listen(0, '127.0.0.1');
     url = await app.getUrl();
     // The indexes are built in the background.
-    for (const name of ['activities', 'groups', 'users', 'records']) {
-      const { models } = app.get(getConnectionToken(name));
-      await Promise.all(Object.values<any>(models).map((m) => m.init()));
-    }
+    const { models } = app.get(getConnectionToken());
+    await Promise.all(Object.values<any>(models).map((m) => m.init()));
     userId = (await call('POST', '/users', USER)).body.user._id;
     otherId = (await call('POST', '/users', OTHER)).body.user._id;
     otherToken = (await call('POST', '/auth', OTHER)).body.accessToken;
@@ -423,7 +421,7 @@ describe('API', () => {
     }
 
     // As some old ones: only their author can see them, to finish them.
-    const { db } = app.get(getConnectionToken('activities'));
+    const { db } = app.get(getConnectionToken());
     await db
       .collection('activities')
       .updateOne(
@@ -720,10 +718,9 @@ describe('API', () => {
     const leaving = token;
     const theirs = (await call('POST', ACTIVITIES, BEST_OPTION)).body.activity;
     // What the first versions kept.
-    const groups = app.get(getConnectionToken('groups')).collection('groups');
-    const records = app
-      .get(getConnectionToken('records'))
-      .collection('records');
+    const db = app.get(getConnectionToken());
+    const groups = db.collection('groups');
+    const records = db.collection('records');
     const users = [leaverId, userId];
     await records.insertMany([{ _id: leaverId }, { _id: userId }]);
     await groups.insertMany([
@@ -766,10 +763,9 @@ describe('API', () => {
       { _id: 'owned', users: [userId] },
     ]);
     expect(await records.find().toArray()).toEqual([{ _id: userId }]);
-    const { results } = app.get(getConnectionToken('records')).models;
+    const { results, classes } = db.models;
     expect(await results.countDocuments({ user: leaverId })).toBe(0);
     expect(leaverClass.status).toBe(201);
-    const { classes } = app.get(getConnectionToken('groups')).models;
     expect(await classes.countDocuments({ owner: leaverId })).toBe(0);
     // The alias and the email are free again.
     expect((await call('POST', '/users', LEAVER)).status).toBe(201);
