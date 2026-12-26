@@ -34,6 +34,12 @@ export class GamesController {
     return this.games.list(String(user._id));
   }
 
+  /** Those of a class, for its teacher and its students. */
+  @Get('/class/:id')
+  async listOfClass(@Req() { user }: SessionRequest, @Param('id') id: string) {
+    return this.games.listOfClass(id, String(user._id));
+  }
+
   @Post()
   async create(@Req() { user }: SessionRequest, @Body() input: GameInput) {
     const id = String(user._id);

@@ -6,6 +6,7 @@ import {
   IsInt,
   IsISO8601,
   IsMongoId,
+  IsOptional,
   IsString,
   Matches,
   Max,
@@ -16,7 +17,8 @@ import {
 import { ResultInput } from '../../results/dtos/result-input.dto';
 import { Trim } from '../../shared/validation/trim';
 
-export const MAX_PLAYERS = 200;
+/** A whole class fits. */
+export const MAX_PLAYERS = 300;
 
 export class GameInput {
   @ApiProperty()
@@ -43,13 +45,20 @@ export class GameInput {
   @Max(86_400)
   maxTime: number;
 
-  /** Those who are invited. The others can come in with the code. */
+  /** Of who organizes the game. Its students are invited. */
+  @ApiProperty()
+  @IsOptional()
+  @IsMongoId()
+  classId?: string;
+
+  /** Other people who are invited. Everybody can come in with the code. */
   @ApiProperty({ type: [String] })
+  @IsOptional()
   @IsArray()
   @ArrayMaxSize(MAX_PLAYERS)
   @ArrayUnique()
   @IsMongoId({ each: true })
-  players: string[];
+  players?: string[];
 }
 
 /** The game says which activity it is. */
