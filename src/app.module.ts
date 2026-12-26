@@ -18,6 +18,7 @@ import { RecordsModule } from './records/records.module';
 import { ClassesModule } from './classes/classes.module';
 import { GamesModule } from './games/games.module';
 import { ResultsModule } from './results/results.module';
+import { SiteErrorsModule } from './site-errors/site-errors.module';
 import { DatabaseErrorFilter } from './shared/filters/database-error.filter';
 import { createValidationPipe } from './shared/validation/validation.pipe';
 
@@ -48,6 +49,7 @@ import { createValidationPipe } from './shared/validation/validation.pipe';
     ResultsModule,
     ClassesModule,
     GamesModule,
+    SiteErrorsModule,
   ],
   providers: [
     { provide: APP_PIPE, useFactory: createValidationPipe },

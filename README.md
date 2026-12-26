@@ -71,6 +71,10 @@ What gets to `main` is published after passing the checks, and then the API is a
 
 To publish from a computer, use `npm run deploy`. It runs with Node 22, although the tests need Node 24.
 
+### When something fails
+
+The errors of the API and those of the browsers of the people are in the [logs of Google](https://console.cloud.google.com/logs/query?project=textoo-backend), for 30 days. To see those of the browsers, search `"Site error"`. They say the page and the place in the code, but not who it was.
+
 ### Commands
 
 | Command             | What it does                                                           |
