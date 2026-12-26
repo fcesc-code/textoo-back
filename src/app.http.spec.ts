@@ -114,6 +114,17 @@ describe('API', () => {
     ['POST', '/records'],
     ['POST', '/results'],
     ['GET', '/results/me'],
+    ['GET', '/classes'],
+    ['POST', '/classes'],
+    ['POST', '/classes/join'],
+    ['GET', `/classes/${UNKNOWN}`],
+    ['PUT', `/classes/${UNKNOWN}`],
+    ['DELETE', `/classes/${UNKNOWN}`],
+    ['GET', `/classes/${UNKNOWN}/results`],
+    ['GET', `/classes/${UNKNOWN}/results/${UNKNOWN}`],
+    ['PUT', `/classes/${UNKNOWN}/activities`],
+    ['DELETE', `/classes/${UNKNOWN}/members/me`],
+    ['DELETE', `/classes/${UNKNOWN}/members/${UNKNOWN}`],
     ['GET', '/results/authored'],
     ['GET', `/results/authored/${UNKNOWN}`],
     ['POST', '/activities/best-option-activities'],
@@ -554,6 +565,111 @@ describe('API', () => {
     await call('DELETE', `${ACTIVITIES}/${activityId}`);
   });
 
+  it('should let a class join with a code and follow its results', async () => {
+    const teacher = token;
+    const student = otherToken;
+    const as = (who: string, method: string, path: string, body?: any) => {
+      token = who;
+      return call(method, path, body);
+    };
+    const { body } = await as(teacher, 'POST', ACTIVITIES, BEST_OPTION);
+    const activityId = body.activity._id;
+    const play = (option: number, id = activityId) =>
+      as(student, 'POST', '/results', {
+        activityId: id,
+        seconds: 30,
+        choices: [{ question: '1', option }],
+      });
+    expect((await as(teacher, 'POST', '/classes', { name: ' ' })).status).toBe(
+      400,
+    );
+    const created = await as(teacher, 'POST', '/classes', { name: ' 3r B ' });
+    expect(created.status).toBe(201);
+    expect(created.body.name).toBe('3r B');
+    const { _id, code } = created.body;
+    const path = `/classes/${_id}`;
+    const setActivities = (who: string, activities: string[]) =>
+      as(who, 'PUT', `${path}/activities`, { activities });
+    expect((await setActivities(teacher, [activityId])).status).toBe(204);
+    expect((await setActivities(teacher, [UNKNOWN])).status).toBe(400);
+
+    // Before joining, nothing can be seen, and what was played stays private.
+    await play(1);
+    expect((await as(student, 'GET', path)).status).toBe(404);
+    const join = (who: string, value: any) =>
+      as(who, 'POST', '/classes/join', { code: value });
+    expect((await join(student, { $ne: null })).status).toBe(400);
+    expect((await join(student, 'ZZZZZZ')).status).toBe(404);
+    expect((await join(teacher, code)).status).toBe(400);
+    const spaced = ` ${code.slice(0, 3)} ${code.slice(3)}`.toLowerCase();
+    expect((await join(student, spaced)).body).toEqual({ _id, name: '3r B' });
+    expect((await join(student, code)).status).toBe(200);
+    const results = async () =>
+      (await as(teacher, 'GET', `${path}/results`)).body;
+    const before = await results();
+    expect(before.students).toMatchObject([{ played: 0, accuracy: null }]);
+
+    await play(1);
+    await play(0);
+    // Not of the class
+    const other = (await as(teacher, 'POST', ACTIVITIES, BEST_OPTION)).body
+      .activity._id;
+    await play(1, other);
+    const after = await results();
+    expect(after.students).toMatchObject([
+      { played: 2, accuracy: 50, done: 1 },
+    ]);
+    expect(after.students[0].alias).toBeTruthy();
+    expect(JSON.stringify(after)).not.toMatch(/email|password/);
+    expect(after.activities).toMatchObject([
+      { activity: activityId, people: 1, played: 2 },
+    ]);
+    expect(after.hardest).toMatchObject([{ right: 'a', incorrect: 1 }]);
+    const studentPath = `${path}/results/${after.students[0].user}`;
+    const one = (await as(teacher, 'GET', studentPath)).body;
+    expect(one).toMatchObject({ className: '3r B', totals: { played: 2 } });
+    expect(
+      (await as(teacher, 'GET', `${path}/results/${UNKNOWN}`)).status,
+    ).toBe(404);
+
+    // What the student can do.
+    const mine = (await as(student, 'GET', '/classes')).body;
+    expect(mine.teaching).toEqual([]);
+    expect(mine.attending).toMatchObject([{ _id, name: '3r B' }]);
+    expect(mine.attending[0].code).toBeUndefined();
+    const seen = (await as(student, 'GET', path)).body;
+    expect(seen.activities).toMatchObject([{ played: 2, last: 100 }]);
+    expect(seen.students).toBeUndefined();
+    const forbidden: [string, string, any?][] = [
+      ['GET', `${path}/results`],
+      ['GET', studentPath],
+      ['PUT', path, { name: 'Other' }],
+      ['PUT', `${path}/activities`, { activities: [] }],
+      ['DELETE', path],
+      ['DELETE', `${path}/members/${UNKNOWN}`],
+    ];
+    for (const [method, address, data] of forbidden) {
+      expect((await as(student, method, address, data)).status).toBe(404);
+    }
+    expect((await as(student, 'DELETE', `${path}/members/me`)).status).toBe(
+      204,
+    );
+    expect((await results()).students).toEqual([]);
+
+    // The teacher can remove a student, change the name and delete the class.
+    await join(student, code);
+    await as(teacher, 'DELETE', `${path}/members/${after.students[0].user}`);
+    expect((await as(student, 'GET', path)).status).toBe(404);
+    expect((await as(teacher, 'PUT', path, { name: '3r C' })).status).toBe(204);
+    expect((await as(teacher, 'GET', '/classes')).body.teaching).toMatchObject([
+      { name: '3r C', code, members: 0, activities: 1 },
+    ]);
+    expect((await as(teacher, 'DELETE', path)).status).toBe(204);
+    expect((await as(teacher, 'GET', `${path}/results`)).status).toBe(404);
+    await as(teacher, 'DELETE', `${ACTIVITIES}/${activityId}`);
+    await as(teacher, 'DELETE', `${ACTIVITIES}/${other}`);
+  });
+
   it('should delete an account and keep the activities without an author', async () => {
     const mine = token;
     const LEAVER = { ...USER, alias: 'leaver', email: 'leaver@example.test' };
@@ -564,6 +680,7 @@ describe('API', () => {
     const theirs = (await call('POST', ACTIVITIES, BEST_OPTION)).body.activity;
     await call('POST', '/records', { activitiesRecord: [] });
     await call('POST', '/results', { activityId: theirs._id, seconds: 1 });
+    const leaverClass = await call('POST', '/classes', { name: 'Theirs' });
     const users = [leaverId, userId];
     const owned = await call('POST', '/groups', { alias: 'owned', users });
     token = mine;
@@ -610,6 +727,9 @@ describe('API', () => {
     const { records: record, results } = records.models;
     expect(await record.countDocuments({ _id: leaverId })).toBe(0);
     expect(await results.countDocuments({ user: leaverId })).toBe(0);
+    expect(leaverClass.status).toBe(201);
+    const { classes } = app.get(getConnectionToken('groups')).models;
+    expect(await classes.countDocuments({ owner: leaverId })).toBe(0);
     // The alias and the email are free again.
     expect((await call('POST', '/users', LEAVER)).status).toBe(201);
   });

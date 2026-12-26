@@ -28,6 +28,13 @@ export class UsersRepository {
     return data;
   }
 
+  async findAliases(ids: string[]): Promise<PublicUser[]> {
+    return this.UserModel.find({ _id: { $in: ids } })
+      .select('alias')
+      .lean<PublicUser[]>()
+      .exec();
+  }
+
   async findById(id: string): Promise<UserDto> {
     const data = await this.UserModel.findById(id).exec();
     return data;

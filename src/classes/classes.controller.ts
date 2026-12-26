@@ -1,0 +1,114 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Put,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+import { ApiBearerAuth } from '@nestjs/swagger';
+import { AttemptsService } from '../shared/attempts/attempts.service';
+import { ClassesService } from './classes.service';
+import {
+  ClassActivitiesInput,
+  ClassNameInput,
+  JoinInput,
+} from './dtos/class.dto';
+
+@Controller('classes')
+@ApiBearerAuth('access_token')
+@UseGuards(AuthGuard('jwt'))
+export class ClassesController {
+  constructor(
+    private classes: ClassesService,
+    private attempts: AttemptsService,
+  ) {}
+
+  @Get()
+  async list(@Req() { user }) {
+    return this.classes.list(String(user._id));
+  }
+
+  @Post()
+  async create(@Req() { user }, @Body() { name }: ClassNameInput) {
+    return this.classes.create(String(user._id), name);
+  }
+
+  @Post('/join')
+  @HttpCode(HttpStatus.OK)
+  async join(@Req() { user }, @Body() { code }: JoinInput) {
+    const id = String(user._id);
+    // The codes are short: nobody has to be able to try them all.
+    await this.attempts.add([{ of: ['join', id], max: 20, minutes: 60 }]);
+    return this.classes.join(id, code);
+  }
+
+  @Get('/:id')
+  async getAsStudent(@Req() { user }, @Param('id') id: string) {
+    return this.classes.asStudent(id, String(user._id));
+  }
+
+  @Get('/:id/results')
+  async getAsTeacher(@Req() { user }, @Param('id') id: string) {
+    return this.classes.asTeacher(id, String(user._id));
+  }
+
+  @Get('/:id/results/:student')
+  async getStudent(
+    @Req() { user },
+    @Param('id') id: string,
+    @Param('student') student: string,
+  ) {
+    return this.classes.student(id, String(user._id), student);
+  }
+
+  @Put('/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async rename(
+    @Req() { user },
+    @Param('id') id: string,
+    @Body() { name }: ClassNameInput,
+  ) {
+    await this.classes.rename(id, String(user._id), name);
+  }
+
+  @Put('/:id/activities')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async setActivities(
+    @Req() { user },
+    @Param('id') id: string,
+    @Body() { activities }: ClassActivitiesInput,
+  ) {
+    await this.classes.setActivities(id, String(user._id), activities);
+  }
+
+  @Delete('/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async delete(@Req() { user }, @Param('id') id: string) {
+    await this.classes.delete(id, String(user._id));
+  }
+
+  /** To leave a class. */
+  @Delete('/:id/members/me')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async leave(@Req() { user }, @Param('id') id: string) {
+    const member = String(user._id);
+    await this.classes.removeMember(id, member, member);
+  }
+
+  @Delete('/:id/members/:member')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async removeMember(
+    @Req() { user },
+    @Param('id') id: string,
+    @Param('member') member: string,
+  ) {
+    await this.classes.removeMember(id, String(user._id), member);
+  }
+}
