@@ -4,7 +4,9 @@ import {
   Controller,
   Get,
   NotFoundException,
+  Param,
   Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -12,13 +14,18 @@ import { AuthGuard } from '@nestjs/passport';
 import { ApiBearerAuth } from '@nestjs/swagger';
 import { SharedActivitiesRepository } from '../activities/repositories/shared.activities.repository';
 import { AttemptsService } from '../shared/attempts/attempts.service';
+import { isMongoId } from 'class-validator';
+import { Period, since, weeksOf } from './dtos/period.dto';
+import { Result } from './results.interfaces';
 import { ResultInput } from './dtos/result-input.dto';
 import { grade } from './grade';
 import { ResultsRepository } from './results.repository';
 import {
   byActivity,
+  byQuestion,
   byType,
   byWeek,
+  hardestQuestions,
   stuckQuestions,
   totals,
   trend,
@@ -89,6 +96,60 @@ export class ResultsController {
           points: result.points,
           maxPoints: result.maxPoints,
         })),
+    };
+  }
+
+  /** How others do in the activities of who asks for it, without names. */
+  @Get('/authored')
+  async getAuthored(@Req() { user }, @Query() period: Period) {
+    const id = String(user._id);
+    const activities = await this.activitiesDB.findByUserId(id);
+    const results = await this.resultsDB.findByActivities(
+      activities.map(({ _id }) => String(_id)),
+      id,
+      since(period),
+    );
+    return {
+      ...this.overview(results, period),
+      types: byType(results),
+      activities: byActivity(results),
+      hardest: hardestQuestions(results),
+    };
+  }
+
+  @Get('/authored/:id')
+  async getAuthoredActivity(
+    @Req() { user },
+    @Param('id') activityId: string,
+    @Query() period: Period,
+  ) {
+    const id = String(user._id);
+    const activity: any = isMongoId(activityId)
+      ? await this.activitiesDB.findById(activityId)
+      : null;
+    // The same answer for those of other people.
+    if (!activity || String(activity.author) !== id) {
+      throw new NotFoundException('Activity not found');
+    }
+    const results = await this.resultsDB.findByActivities(
+      [activityId],
+      id,
+      since(period),
+    );
+    return {
+      title: activity.title,
+      type: activity.type,
+      ...this.overview(results, period),
+      questions: byQuestion(results),
+    };
+  }
+
+  private overview(results: Result[], period: Period) {
+    return {
+      totals: totals(results),
+      people: new Set(results.map(({ user }) => user)).size,
+      trend: trend(results),
+      weeks: byWeek(results, new Date(), weeksOf(period)),
     };
   }
 }

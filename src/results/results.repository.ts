@@ -28,10 +28,12 @@ export class ResultsRepository {
   async findByActivities(
     activities: string[],
     author: string,
+    since = new Date(0),
   ): Promise<Result[]> {
     return this.findLast({
       activity: { $in: activities },
       user: { $ne: author },
+      played: { $gte: since },
     });
   }
 

@@ -3,7 +3,7 @@ import * as mongoose from 'mongoose';
 export const RESULTS = 'results';
 
 const DetailSchema = new mongoose.Schema(
-  { question: String, value: String, given: String },
+  { question: String, value: String, right: String, given: String },
   { _id: false },
 );
 

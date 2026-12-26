@@ -106,31 +106,50 @@ export function byActivity(results: Scored[]) {
     .sort((a, b) => (a.accuracy ?? 0) - (b.accuracy ?? 0));
 }
 
-/** Of one activity, in the order of its questions. */
+/** In the order of the questions. If one was changed, it is another one. */
 export function byQuestion(results: Result[]) {
-  const details = results.flatMap((result) => result.details);
-  return [...groupBy(details, ({ question }) => question)].map(
-    ([question, list]) => {
-      const has = (value: string) =>
-        list.filter((detail) => detail.value === value);
-      const mistakes = [
-        ...groupBy(has('incorrect'), ({ given }) => given ?? ''),
-      ]
-        .map(([given, { length }]) => ({ given, times: length }))
-        .sort((a, b) => b.times - a.times)
-        .slice(0, 3);
-      const correct = has('correct').length;
-      return {
-        question,
-        answered: list.length,
-        correct,
-        incorrect: has('incorrect').length,
-        unanswered: has('unanswered').length,
-        accuracy: round((correct / list.length) * 100),
-        mistakes,
-      };
-    },
+  const details = results.flatMap(({ activity, title, details }) =>
+    details.map(({ question, value, right, given }) => ({
+      activity,
+      title,
+      question,
+      value,
+      right,
+      given,
+    })),
   );
+  const key = (d: (typeof details)[0]) =>
+    JSON.stringify([d.activity, d.question, d.right]);
+  return [...groupBy(details, key).values()].map((list) => {
+    const { activity, question, right } = list[0];
+    const has = (value: string) =>
+      list.filter((detail) => detail.value === value);
+    const mistakes = [...groupBy(has('incorrect'), ({ given }) => given ?? '')]
+      .map(([given, { length }]) => ({ given, times: length }))
+      .sort((a, b) => b.times - a.times)
+      .slice(0, 3);
+    const correct = has('correct').length;
+    return {
+      activity,
+      title: list[list.length - 1].title,
+      question,
+      right,
+      answered: list.length,
+      correct,
+      incorrect: has('incorrect').length,
+      unanswered: has('unanswered').length,
+      accuracy: round((correct / list.length) * 100),
+      mistakes,
+    };
+  });
+}
+
+/** Those with the worst answers first. */
+export function hardestQuestions(results: Result[], max = 10) {
+  return byQuestion(results)
+    .filter(({ correct, answered }) => correct < answered)
+    .sort((a, b) => a.accuracy - b.accuracy || b.answered - a.answered)
+    .slice(0, max);
 }
 
 /** The questions that were failed the last time, the most repeated first. */
@@ -140,11 +159,12 @@ export function stuckQuestions(results: Result[], max = 5) {
       const last = list[list.length - 1];
       return last.details
         .filter(({ value }) => value !== 'correct')
-        .map(({ question, given }) => ({
+        .map(({ question, right, given }) => ({
           activity,
           title: last.title,
           type: last.type,
           question,
+          right,
           given: given ?? null,
           failed: list.filter(({ details }) =>
             details.some(

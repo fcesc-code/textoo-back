@@ -4,7 +4,7 @@ import { AnswerDetail, Grade } from './results.interfaces';
 
 type Place = { start: number; end: number };
 const touch = (a: Place, b: Place) => a.start <= b.end && a.end >= b.start;
-const MAX_GIVEN = 200;
+const cut = (text: unknown) => String(text).slice(0, 200);
 
 const count = (details: AnswerDetail[], value: string) =>
   details.filter((detail) => detail.value === value).length;
@@ -13,14 +13,11 @@ function gradeOptions(questions: any[], choices: ResultInput['choices']) {
   const chosen = new Map(choices.map((c) => [c.question, c.option]));
   const details = questions.map(({ id, options }): AnswerDetail => {
     const option = options[chosen.get(id) ?? -1];
-    if (!option) return { question: id, value: 'unanswered' };
+    const right = cut(options.find(({ correct }) => correct)?.text ?? '');
+    if (!option) return { question: id, value: 'unanswered', right };
     return option.correct
-      ? { question: id, value: 'correct' }
-      : {
-          question: id,
-          value: 'incorrect',
-          given: String(option.text).slice(0, MAX_GIVEN),
-        };
+      ? { question: id, value: 'correct', right }
+      : { question: id, value: 'incorrect', right, given: cut(option.text) };
   });
   return {
     correct: count(details, 'correct'),
@@ -45,15 +42,17 @@ function gradeSelections(
   const details = fragments.map((fragment): AnswerDetail => {
     const question = String(fragment.index);
     const { start, end } = fragment;
+    const right = cut(text.slice(start, end + 1));
     if (unique.some((s) => s.start === start && s.end === end)) {
-      return { question, value: 'correct' };
+      return { question, value: 'correct', right };
     }
     const near = wrong.find((selection) => touch(selection, fragment));
-    if (!near) return { question, value: 'unanswered' };
+    if (!near) return { question, value: 'unanswered', right };
     return {
       question,
       value: 'incorrect',
-      given: text.slice(near.start, near.end + 1).slice(0, MAX_GIVEN),
+      right,
+      given: cut(text.slice(near.start, near.end + 1)),
     };
   });
   return {

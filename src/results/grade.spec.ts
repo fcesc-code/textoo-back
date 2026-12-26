@@ -46,9 +46,9 @@ describe('grade', () => {
       incorrect: 1,
       unanswered: 1,
       details: [
-        { question: '1', value: 'correct' },
-        { question: '2', value: 'incorrect', given: 'bad' },
-        { question: '3', value: 'unanswered' },
+        { question: '1', value: 'correct', right: 'good' },
+        { question: '2', value: 'incorrect', right: 'good', given: 'bad' },
+        { question: '3', value: 'unanswered', right: 'good' },
       ],
     });
   });
@@ -67,6 +67,13 @@ describe('grade', () => {
       [0, 2, 1],
       ['incorrect', 'unanswered'],
     ]);
+  });
+
+  it('should say which fragment was the right one', () => {
+    const selections = [{ start: 0, end: 4 }];
+    const [first, second] = grade(SELECT_TEXT, input({ selections })).details;
+    expect(first).toMatchObject({ right: 'one', given: 'one t' });
+    expect(second.right).toBe('three');
   });
 
   it('should not count twice the same selection', () => {
