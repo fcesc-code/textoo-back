@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { CLASSES, ClassDocument } from './classes.schema';
+import { CLASSES, ClassDocument, ClassSettings } from './classes.schema';
 import { newCode } from './code';
 
 const DUPLICATED = 11000;
@@ -13,11 +13,14 @@ export class ClassesRepository {
     private ClassModel: Model<ClassDocument>,
   ) {}
 
-  async create(owner: string, name: string): Promise<ClassDocument> {
+  async create(
+    owner: string,
+    settings: ClassSettings & { name: string },
+  ): Promise<ClassDocument> {
     for (let attempt = 1; ; attempt++) {
       try {
         const created = await this.ClassModel.create({
-          name,
+          ...settings,
           owner,
           code: newCode(),
           created: new Date(),
@@ -87,7 +90,9 @@ export class ClassesRepository {
 
   async update(
     id: string,
-    changes: Partial<Pick<ClassDocument, 'name' | 'activities'>>,
+    changes: Partial<
+      Pick<ClassDocument, 'name' | 'activities' | 'assignments'> & ClassSettings
+    >,
   ): Promise<void> {
     await this.ClassModel.updateOne({ _id: id }, { $set: changes }).exec();
   }

@@ -1,11 +1,14 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEnum, IsOptional } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { IsArray, IsEnum, IsOptional } from 'class-validator';
 import { SupportedLanguages } from '../../shared/interfaces/global.interfaces';
 
-/** Without it, all the languages. */
+/** One or more, such as `language=ca&language=en`. Without it, all of them. */
 export class LanguageFilter {
-  @ApiProperty({ enum: SupportedLanguages, required: false })
+  @ApiProperty({ enum: SupportedLanguages, isArray: true, required: false })
   @IsOptional()
-  @IsEnum(SupportedLanguages)
-  language?: SupportedLanguages;
+  @Transform(({ value }) => (value === undefined ? value : [value].flat()))
+  @IsArray()
+  @IsEnum(SupportedLanguages, { each: true })
+  language?: SupportedLanguages[];
 }

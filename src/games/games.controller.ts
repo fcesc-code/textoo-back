@@ -14,7 +14,7 @@ import {
 import { AuthGuard } from '@nestjs/passport';
 import { ApiBearerAuth } from '@nestjs/swagger';
 import { AttemptsService } from '../shared/attempts/attempts.service';
-import { GameAnswerInput, GameInput } from './dtos/game.dto';
+import { GameAnswerInput, GameInput, GradableInput } from './dtos/game.dto';
 import { GamesService } from './games.service';
 import type { SessionRequest } from '../auth/interfaces/session.interface';
 
@@ -62,6 +62,16 @@ export class GamesController {
     @Body() input: GameInput,
   ) {
     await this.games.update(code, String(user._id), input);
+  }
+
+  @Put('/:code/gradable')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async setGradable(
+    @Req() { user }: SessionRequest,
+    @Param('code') code: string,
+    @Body() { gradable }: GradableInput,
+  ) {
+    await this.games.setGradable(code, String(user._id), gradable);
   }
 
   @Delete('/:code')

@@ -39,4 +39,6 @@ for (const field of ['alias', 'email']) {
   );
 }
 
+UserSchema.index({ likedActivities: 1 });
+
 export { UserSchema };

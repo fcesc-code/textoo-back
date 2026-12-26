@@ -66,6 +66,42 @@ export class UsersRepository {
     };
     return userWithId;
   }
+  /** The activities that somebody has marked. */
+  async findFavourites(id: string): Promise<string[]> {
+    const user = await this.UserModel.findById(id)
+      .select('likedActivities')
+      .lean<{ likedActivities?: string[] }>()
+      .exec();
+    return user?.likedActivities ?? [];
+  }
+
+  async setFavourite(
+    id: string,
+    activity: string,
+    favourite: boolean,
+  ): Promise<void> {
+    const change = { likedActivities: activity };
+    await this.UserModel.updateOne(
+      { _id: id },
+      favourite ? { $addToSet: change } : { $pull: change },
+    ).exec();
+  }
+
+  /** How many people have marked each one. */
+  async countFavourites(activities: string[]): Promise<Map<string, number>> {
+    const found = await this.UserModel.aggregate<{
+      _id: string;
+      people: number;
+    }>([
+      { $match: { likedActivities: { $in: activities } } },
+      { $project: { likedActivities: { $setUnion: '$likedActivities' } } },
+      { $unwind: '$likedActivities' },
+      { $match: { likedActivities: { $in: activities } } },
+      { $group: { _id: '$likedActivities', people: { $sum: 1 } } },
+    ]).exec();
+    return new Map(found.map(({ _id, people }) => [_id, people]));
+  }
+
   async exists(user: NewUserDto): Promise<boolean> {
     const aliasExists = await this.UserModel.findOne({
       alias: user.alias,
@@ -83,7 +119,10 @@ export class UsersRepository {
     changes: UpdateUserInput,
   ): Promise<UserDto | null> {
     const values = Object.fromEntries(
-      Object.entries(changes).filter(([, value]) => value != null),
+      // The favourites have their own address: here they could be old.
+      Object.entries(changes).filter(
+        ([name, value]) => value != null && name !== 'likedActivities',
+      ),
     );
     // The document only accepts the fields of the schema, never operators.
     const user = await this.UserModel.findById(userId).exec();

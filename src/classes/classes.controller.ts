@@ -15,11 +15,7 @@ import { AuthGuard } from '@nestjs/passport';
 import { ApiBearerAuth } from '@nestjs/swagger';
 import { AttemptsService } from '../shared/attempts/attempts.service';
 import { ClassesService } from './classes.service';
-import {
-  ClassActivitiesInput,
-  ClassNameInput,
-  JoinInput,
-} from './dtos/class.dto';
+import { ClassActivitiesInput, ClassInput, JoinInput } from './dtos/class.dto';
 import type { SessionRequest } from '../auth/interfaces/session.interface';
 
 @Controller('classes')
@@ -37,11 +33,8 @@ export class ClassesController {
   }
 
   @Post()
-  async create(
-    @Req() { user }: SessionRequest,
-    @Body() { name }: ClassNameInput,
-  ) {
-    return this.classes.create(String(user._id), name);
+  async create(@Req() { user }: SessionRequest, @Body() input: ClassInput) {
+    return this.classes.create(String(user._id), input);
   }
 
   @Post('/join')
@@ -74,12 +67,12 @@ export class ClassesController {
 
   @Put('/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async rename(
+  async change(
     @Req() { user }: SessionRequest,
     @Param('id') id: string,
-    @Body() { name }: ClassNameInput,
+    @Body() input: ClassInput,
   ) {
-    await this.classes.rename(id, String(user._id), name);
+    await this.classes.change(id, String(user._id), input);
   }
 
   @Put('/:id/activities')
@@ -87,9 +80,14 @@ export class ClassesController {
   async setActivities(
     @Req() { user }: SessionRequest,
     @Param('id') id: string,
-    @Body() { activities }: ClassActivitiesInput,
+    @Body() { activities, gradable }: ClassActivitiesInput,
   ) {
-    await this.classes.setActivities(id, String(user._id), activities);
+    await this.classes.setActivities(
+      id,
+      String(user._id),
+      activities,
+      gradable,
+    );
   }
 
   @Delete('/:id')

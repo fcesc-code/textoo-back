@@ -1,3 +1,7 @@
+import {
+  SupportedLanguages,
+  VARIETIES,
+} from '../../shared/interfaces/global.interfaces';
 import { ActivityType } from '../dtos/activity.interfaces';
 
 /** A place inside a tag would break the text when something is put there. */
@@ -39,7 +43,11 @@ export function activityProblem({
   text,
   questions,
   positions,
+  language,
+  variety,
 }: any): string | null {
+  if (variety && !VARIETIES[language as SupportedLanguages]?.includes(variety))
+    return 'This variety is of another language';
   switch (type) {
     case ActivityType.BEST_OPTION:
       return problemOfQuestions(text, questions);

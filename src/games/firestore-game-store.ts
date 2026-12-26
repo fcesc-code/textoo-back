@@ -51,6 +51,10 @@ export class FirestoreGameStore extends GameStore {
     await this.update(code, { 'status.closed': true, groupScores });
   }
 
+  async setGradable(code: string, gradable: boolean): Promise<void> {
+    await this.update(code, { gradable });
+  }
+
   async delete(code: string): Promise<void> {
     await this.games().doc(code).delete();
   }

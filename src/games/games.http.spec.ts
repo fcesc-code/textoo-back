@@ -27,6 +27,9 @@ class GamesInMemory extends GameStore {
       .filter(([, { status }]) => status.organizer === user)
       .map(([id, game]) => ({ ...game, id }));
   }
+  async setGradable(code: string, gradable: boolean) {
+    this.games.get(code)!.gradable = gradable;
+  }
   async findByClass(id: string) {
     return [...this.games]
       .filter(([, { classId }]) => classId === id)
@@ -170,6 +173,7 @@ describe('Games of the API', () => {
     ['GET', '/games/class/aaaaaaaaaaaaaaaaaaaaaaaa'],
     ['POST', '/games'],
     ['PUT', '/games/ABC234'],
+    ['PUT', '/games/ABC234/gradable'],
     ['DELETE', '/games/ABC234'],
     ['POST', '/games/ABC234/join'],
     ['POST', '/games/ABC234/here'],
@@ -254,6 +258,56 @@ describe('Games of the API', () => {
     await as('anna', 'PUT', `/games/${code}`, input({ players: [] }));
     expect(game(code)!.players).toEqual([]);
     expect((await as('biel', 'GET', path)).body).toHaveLength(1);
+  });
+
+  it('should report the marks of a class with its games', async () => {
+    const { body } = await as('anna', 'POST', '/classes', {
+      name: '3r B',
+      course: '2026-2027',
+    });
+    const path = `/classes/${body._id}`;
+    await as('biel', 'POST', '/classes/join', { code: body.code });
+    await as('anna', 'PUT', `${path}/activities`, { activities: [activityId] });
+    const alone = { gradable: true };
+    expect((await as('anna', 'POST', '/games', input(alone))).status).toBe(400);
+    const ofClass = { classId: body._id, players: undefined };
+    const code = await create({ ...ofClass, title: 'The exam', ...alone });
+    const next = await create({ ...ofClass, ...alone });
+    startAt(code, -10);
+    await join('biel', code);
+    await answer('biel', code, 0);
+    startAt(code, -400);
+    await as('anna', 'POST', `/games/${code}/close`);
+
+    expect((await as('biel', 'GET', `${path}/report`)).status).toBe(404);
+    const report = async () => (await as('anna', 'GET', `${path}/report`)).body;
+    const made = await report();
+    expect(made).toMatchObject({
+      name: '3r B',
+      course: '2026-2027',
+      teacher: 'anna_1',
+      counted: 1,
+      average: 10,
+      students: [{ alias: 'biel_1', grade: 10, done: 1 }],
+    });
+    expect(made.items).toMatchObject([
+      { kind: 'activity', title: 'Cats', gradable: false, done: 0 },
+      { kind: 'game', title: 'The exam', gradable: true, average: 10 },
+      { kind: 'game', id: next, pending: true, done: 0 },
+    ]);
+    expect(JSON.stringify(made)).not.toMatch(/email|password/);
+
+    const change = (who: string, gradable: unknown) =>
+      as(who, 'PUT', `/games/${code}/gradable`, { gradable });
+    expect((await change('biel', false)).status).toBe(404);
+    expect((await change('anna', 'no')).status).toBe(400);
+    expect((await change('anna', false)).status).toBe(204);
+    expect(await report()).toMatchObject({ counted: 0, average: null });
+    const listed = await as('anna', 'GET', `/games/class/${body._id}`);
+    expect(listed.body[1]).toMatchObject({ code, gradable: false });
+    expect(listed.body[1].assigned).toMatch(/^20/);
+    for (const id of [code, next]) await as('anna', 'DELETE', `/games/${id}`);
+    await as('anna', 'DELETE', path);
   });
 
   it('should play the activities that are not for everybody', async () => {

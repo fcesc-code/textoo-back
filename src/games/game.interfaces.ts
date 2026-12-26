@@ -27,6 +27,10 @@ export interface Game {
   title: string;
   /** The class that plays it, if there is one. */
   classId?: string;
+  /** If it counts for the mark of the class. */
+  gradable?: boolean;
+  /** When it was made. */
+  assigned?: string;
   info: {
     activityId: string;
     activityTitle: string;

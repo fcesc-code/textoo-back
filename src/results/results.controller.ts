@@ -72,8 +72,9 @@ export class ResultsController {
     @Query() { language }: LanguageFilter,
   ) {
     const all = await this.resultsDB.findByUser(String(user._id));
-    const results = language
-      ? all.filter((result) => languageOf(result) === language)
+    const wanted: string[] = language ?? [];
+    const results = wanted.length
+      ? all.filter((result) => wanted.includes(languageOf(result)))
       : all;
     const activities = byActivity(results);
     const found = await this.activitiesDB.findTitles(

@@ -21,10 +21,18 @@ import {
 import { CLASS_SIZE } from '../shared/constants/class-size';
 import { UsersRepository } from '../users/repositories/users.repository';
 import { ClassesRepository } from './classes.repository';
-import { ClassDocument } from './classes.schema';
+import { ClassDocument, ClassSettings } from './classes.schema';
+import { ClassInput } from './dtos/class.dto';
 
 const MAX_CLASSES = 50;
 const NOBODY = '(compte esborrat)';
+
+/** Empty when nobody has written them. */
+export const settingsOf = ({ subject, course, country }: ClassSettings) => ({
+  subject: subject ?? '',
+  course: course ?? '',
+  country: country ?? '',
+});
 
 @Injectable()
 export class ClassesService {
@@ -42,28 +50,31 @@ export class ClassesService {
     ]);
     const names = await this.aliases(attending.map(({ owner }) => owner));
     return {
-      teaching: teaching.map(({ _id, name, code, members, activities }) => ({
-        _id,
-        name,
-        code,
-        members: members.length,
-        activities: activities.length,
+      teaching: teaching.map((found) => ({
+        _id: found._id,
+        name: found.name,
+        ...settingsOf(found),
+        code: found.code,
+        created: found.created,
+        members: found.members.length,
+        activities: found.activities.length,
       })),
-      attending: attending.map(({ _id, name, owner, activities }) => ({
-        _id,
-        name,
-        teacher: names.get(owner) ?? NOBODY,
-        activities: activities.length,
+      attending: attending.map((found) => ({
+        _id: found._id,
+        name: found.name,
+        ...settingsOf(found),
+        teacher: names.get(found.owner) ?? NOBODY,
+        activities: found.activities.length,
       })),
     };
   }
 
-  async create(user: string, name: string) {
+  async create(user: string, input: ClassInput) {
     const { length } = await this.classesDB.findByOwner(user);
     if (length >= MAX_CLASSES)
       throw new BadRequestException('Too many classes');
-    const { _id, code } = await this.classesDB.create(user, name);
-    return { _id, name, code };
+    const { _id, code } = await this.classesDB.create(user, { ...input });
+    return { _id, name: input.name, code };
   }
 
   async join(user: string, code: string) {
@@ -92,6 +103,7 @@ export class ClassesService {
     return {
       _id: found._id,
       name: found.name,
+      ...settingsOf(found),
       teacher: names.get(found.owner) ?? NOBODY,
       activities: activities.map((activity) => ({
         ...activity,
@@ -115,19 +127,19 @@ export class ClassesService {
     return {
       _id: found._id,
       name: found.name,
+      ...settingsOf(found),
       code: found.code,
+      created: found.created,
       totals: totals(results),
       trend: trend(results),
       weeks: byWeek(results),
       types: byType(results),
       hardest: hardestQuestions(results),
       activities: activities.map((activity) => {
-        const { people, played, accuracy } = done.get(activity.activity) ?? {
-          people: 0,
-          played: 0,
-          accuracy: null,
-        };
-        return { ...activity, people, played, accuracy };
+        const { people, played, accuracy, lastPlayed } = done.get(
+          activity.activity,
+        ) ?? { people: 0, played: 0, accuracy: null, lastPlayed: null };
+        return { ...activity, people, played, accuracy, lastPlayed };
       }),
       students: found.members
         .map(({ user: student, joined }) => {
@@ -168,13 +180,24 @@ export class ClassesService {
     };
   }
 
-  async rename(id: string, user: string, name: string) {
+  async change(id: string, user: string, input: ClassInput) {
     await this.findOwn(id, user);
-    await this.classesDB.update(id, { name });
+    await this.classesDB.update(id, { ...input });
   }
 
-  async setActivities(id: string, user: string, activities: string[]) {
-    const { activities: before } = await this.findOwn(id, user);
+  async setActivities(
+    id: string,
+    user: string,
+    activities: string[],
+    gradable?: string[],
+  ) {
+    if (gradable?.some((activity) => !activities.includes(activity))) {
+      throw new BadRequestException('Only the activities of the class count');
+    }
+    const { activities: before, assignments = [] } = await this.findOwn(
+      id,
+      user,
+    );
     const added = activities.filter((activity) => !before.includes(activity));
     const found = await this.activitiesDB.findTitles(added);
     if (
@@ -183,7 +206,43 @@ export class ClassesService {
     ) {
       throw new BadRequestException('Some activities do not exist');
     }
-    await this.classesDB.update(id, { activities });
+    const now = new Date();
+    const made = found.map(({ _id, title, type }) => ({
+      activity: String(_id),
+      title,
+      type,
+      assigned: now,
+      gradable: false,
+    }));
+    // Those of before the dates were kept go on without one, unless they count.
+    const old = await this.activitiesDB.findTitles(
+      (gradable ?? []).filter(
+        (activity) =>
+          before.includes(activity) &&
+          !assignments.some((a) => a.activity === activity),
+      ),
+    );
+    const kept = [
+      ...assignments,
+      ...old.map(({ _id, title, type }) => ({
+        activity: String(_id),
+        title,
+        type,
+        assigned: null as unknown as Date,
+        gradable: true,
+      })),
+    ].filter(({ activity }) => before.includes(activity));
+    await this.classesDB.update(id, {
+      activities,
+      assignments: [...kept, ...made]
+        .filter(({ activity }) => activities.includes(activity))
+        .map((assignment) => ({
+          ...assignment,
+          gradable:
+            gradable?.includes(assignment.activity) ?? assignment.gradable,
+        })),
+    });
+    await this.activitiesDB.touch(added);
   }
 
   async delete(id: string, user: string) {
@@ -198,40 +257,52 @@ export class ClassesService {
     await this.classesDB.removeMember(id, member);
   }
 
+  /** The same answer for the classes of others and for those missing. */
+  async findOwn(id: string, user: string): Promise<ClassDocument> {
+    const found = await this.find(id);
+    if (found.owner !== user) throw new NotFoundException('Class not found');
+    return found;
+  }
+
   private async find(id: string): Promise<ClassDocument> {
     const found = isMongoId(id) ? await this.classesDB.findById(id) : null;
     if (!found) throw new NotFoundException('Class not found');
     return found;
   }
 
-  /** The same answer for the classes of others and for those missing. */
-  private async findOwn(id: string, user: string): Promise<ClassDocument> {
-    const found = await this.find(id);
-    if (found.owner !== user) throw new NotFoundException('Class not found');
-    return found;
-  }
-
-  /** Only of the activities of the class, and since each one joined it. */
+  /** Only of the activities of the class, and since each one and each other came. */
   private async results(
-    { activities, members }: ClassDocument,
+    { activities, members, assignments = [] }: ClassDocument,
     users: string[],
   ): Promise<Result[]> {
     const joined = new Map(members.map((m) => [m.user, m.joined.getTime()]));
+    const assigned = new Map(
+      assignments.map((a) => [a.activity, a.assigned?.getTime() ?? 0]),
+    );
     const results = await this.resultsDB.findByMembers(activities, users);
     return results.filter(
-      ({ user, played }) => played.getTime() >= (joined.get(user) ?? Infinity),
+      ({ user, activity, played }) =>
+        played.getTime() >= (joined.get(user) ?? Infinity) &&
+        played.getTime() >= (assigned.get(activity) ?? 0),
     );
   }
 
   /** In the order of the class, without those that were deleted. */
-  private async activities({ activities, owner }: ClassDocument) {
+  private async activities({
+    activities,
+    owner,
+    assignments = [],
+  }: ClassDocument) {
+    const given = new Map(assignments.map((a) => [a.activity, a]));
     const found = await this.activitiesDB.findTitles(activities);
     const byId = new Map(found.map((a) => [String(a._id), a]));
     return activities.flatMap((id) => {
       const activity = byId.get(id);
       // Its author can have kept it for their own classes.
       if (!activity || !canTeach(activity, owner)) return [];
-      return [{ activity: id, title: activity.title, type: activity.type }];
+      const { assigned = null, gradable = false } = given.get(id) ?? {};
+      const { title, type } = activity;
+      return [{ activity: id, title, type, assigned, gradable }];
     });
   }
 

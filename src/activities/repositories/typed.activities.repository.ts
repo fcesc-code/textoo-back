@@ -18,6 +18,8 @@ export abstract class TypedActivitiesRepository<Activity, Create, Update> {
       ...this.activitiesService.addId(activity),
       type: this.type,
       timestamps: { created: now, modified: now },
+      plays: 0,
+      lastUse: now,
     });
     return this.save(document);
   }
