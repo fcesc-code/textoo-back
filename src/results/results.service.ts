@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { SharedActivitiesRepository } from '../activities/repositories/shared.activities.repository';
 import { ResultInput } from './dtos/result-input.dto';
-import { grade } from './grade';
+import { grade, pointsOf } from './grade';
 import { Result } from './results.interfaces';
 import { ResultsRepository } from './results.repository';
 
@@ -30,8 +30,12 @@ export class ResultsService {
       throw new BadRequestException('This activity cannot be played');
     }
     const perQuestion = activity.scores?.scorePerQuestion || 1;
+    const { correct, incorrect, unanswered, details } = answers;
     return this.resultsDB.create({
-      ...answers,
+      correct,
+      incorrect,
+      unanswered,
+      details,
       user,
       activity: input.activityId,
       type: activity.type,
@@ -41,8 +45,8 @@ export class ResultsService {
       seconds: input.seconds,
       game: !!input.game,
       ...(gameCode ? { gameCode } : {}),
-      points: perQuestion * answers.correct,
-      maxPoints: perQuestion * answers.details.length,
+      points: pointsOf(answers, perQuestion),
+      maxPoints: perQuestion * details.length,
     });
   }
 }
