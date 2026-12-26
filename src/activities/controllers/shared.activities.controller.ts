@@ -15,7 +15,7 @@ import { ValidActivityIdPipe } from '../pipes/valid-id-activity.pipe';
 import { ApiBearerAuth } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
 import { OptionalSessionGuard } from '../../auth/guards/optional-session.guard';
-import { withoutSolutions } from '../services/without-solutions';
+import { isComplete, withoutSolutions } from '../services/without-solutions';
 import { SolutionsService } from '../services/solutions.service';
 
 @Controller(`${MODELS.root}`)
@@ -28,7 +28,9 @@ export class SharedActivitiesController {
   @Get('/all')
   async getAll(@Res() res): Promise<ActivityDto[]> {
     const data = await this.activityDB.findAll();
-    return res.status(HttpStatus.OK).json(data.map(withoutSolutions));
+    return res
+      .status(HttpStatus.OK)
+      .json(data.map(withoutSolutions).filter(isComplete));
   }
 
   /** Like the list of all of them, for everybody. */
