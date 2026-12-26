@@ -3,7 +3,6 @@ import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { setting } from '../settings';
-import { DB_USERS_COLLECTION } from '../../shared/constants/collections';
 
 export const ATTEMPTS = 'attempts';
 
@@ -21,7 +20,7 @@ export interface Limit {
 @Injectable()
 export class AttemptsService {
   constructor(
-    @InjectModel(ATTEMPTS, DB_USERS_COLLECTION)
+    @InjectModel(ATTEMPTS)
     private AttemptsModel: Model<{
       _id: string;
       count: number;

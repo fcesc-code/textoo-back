@@ -99,8 +99,7 @@ describe('Games of the API', () => {
       await new Promise((done) => setTimeout(done, 50));
     }
   };
-  const model = (connection: string, name: string) =>
-    app.get(getConnectionToken(connection)).models[name];
+  const model = (name: string) => app.get(getConnectionToken()).models[name];
 
   beforeAll(async () => {
     mongo = await MongoMemoryServer.create();
@@ -112,10 +111,8 @@ describe('Games of the API', () => {
     app = module.createNestApplication();
     await app.listen(0, '127.0.0.1');
     url = await app.getUrl();
-    for (const name of ['activities', 'groups', 'users', 'records']) {
-      const { models } = app.get(getConnectionToken(name));
-      await Promise.all(Object.values<any>(models).map((m) => m.init()));
-    }
+    const { models } = app.get(getConnectionToken());
+    await Promise.all(Object.values<any>(models).map((m) => m.init()));
     for (const name of ['anna', 'biel', 'carla']) {
       const person = {
         alias: `${name}_1`,
@@ -284,7 +281,7 @@ describe('Games of the API', () => {
     const code = await create();
     await join('anna', code);
     await join('biel', code);
-    await model('groups', 'players').updateOne(
+    await model('players').updateOne(
       { game: code, user: people.biel.id },
       { $set: { seen: new Date(Date.now() - SILENT_AFTER - 1000) } },
     );
@@ -310,7 +307,7 @@ describe('Games of the API', () => {
     const second = await answer('biel', code, 0);
     expect(second.body).toEqual({ points: 0, maxPoints: 5, repeated: true });
     expect((await join('biel', code)).body.answered).toBe(true);
-    const saved = await model('records', 'results').find({ gameCode: code });
+    const saved = await model('results').find({ gameCode: code });
     expect(saved).toMatchObject([
       { user: people.biel.id, activity: activityId, game: true, points: 0 },
     ]);
@@ -407,7 +404,7 @@ describe('Games of the API', () => {
     // The start is also in the documents of the players.
     const begin = async (code: string) => {
       startAt(code, -10);
-      await model('groups', 'players').updateMany(
+      await model('players').updateMany(
         { game: code },
         { $set: { from: new Date(Date.now() - 10_000) } },
       );
@@ -444,7 +441,7 @@ describe('Games of the API', () => {
     await join('biel', code);
     startAt(code, -10);
     await answer('biel', code, 0);
-    const results = model('records', 'results');
+    const results = model('results');
     const total = await results.countDocuments({ user: people.biel.id });
     await as('anna', 'PUT', `/games/${code}`, input());
     expect((await join('biel', code)).body.answered).toBe(false);

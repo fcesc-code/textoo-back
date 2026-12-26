@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { DB_GROUPS_COLLECTION } from '../shared/constants/collections';
 import { CLASSES, ClassDocument } from './classes.schema';
 import { newCode } from './code';
 
@@ -10,7 +9,7 @@ const DUPLICATED = 11000;
 @Injectable()
 export class ClassesRepository {
   constructor(
-    @InjectModel(CLASSES, DB_GROUPS_COLLECTION)
+    @InjectModel(CLASSES)
     private ClassModel: Model<ClassDocument>,
   ) {}
 

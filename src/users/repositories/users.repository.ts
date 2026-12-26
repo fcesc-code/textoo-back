@@ -15,7 +15,7 @@ export type PublicUser = Pick<UserDto, '_id' | 'alias' | 'avatar'>;
 @Injectable()
 export class UsersRepository {
   constructor(
-    @InjectModel(DB_USERS_COLLECTION, DB_USERS_COLLECTION)
+    @InjectModel(DB_USERS_COLLECTION)
     private UserModel: Model<UserDto>,
   ) {}
 

@@ -3,7 +3,6 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { ActivitiesModule } from '../activities/activities.module';
 import { ResultsModule } from '../results/results.module';
 import { AttemptsModule } from '../shared/attempts/attempts.module';
-import { DB_GROUPS_COLLECTION } from '../shared/constants/collections';
 import { UsersModule } from '../users/users.module';
 import { FirestoreGameStore } from './firestore-game-store';
 import { GameStore } from './game-store';
@@ -20,10 +19,7 @@ import { TurnsService } from './turns.service';
     PlayersModule,
     ResultsModule,
     UsersModule,
-    MongooseModule.forFeature(
-      [{ name: TURNS, schema: TurnsSchema }],
-      DB_GROUPS_COLLECTION,
-    ),
+    MongooseModule.forFeature([{ name: TURNS, schema: TurnsSchema }]),
   ],
   controllers: [GamesController],
   providers: [
