@@ -13,12 +13,13 @@ import { ClassDocument } from '../classes/classes.schema';
 import { newCode } from '../classes/code';
 import { ResultsRepository } from '../results/results.repository';
 import { ResultsService } from '../results/results.service';
+import { CLASS_SIZE } from '../shared/constants/class-size';
 import { UserDto } from '../users/dtos/users.dtos';
 import {
   PublicUser,
   UsersRepository,
 } from '../users/repositories/users.repository';
-import { GameAnswerInput, GameInput, MAX_PLAYERS } from './dtos/game.dto';
+import { GameAnswerInput, GameInput } from './dtos/game.dto';
 import {
   acceptsAnswers,
   canClose,
@@ -116,8 +117,11 @@ export class GamesService {
     const answered = marks.some((mark) => mark.user === id);
     if (isOver(game)) return { answered };
     const players = await this.players.findByGame(code);
-    const known = players.some((player) => player.user === id);
-    if (!known && players.length >= MAX_PLAYERS) {
+    const { organizer } = game.status;
+    const known = [organizer, ...players.map(({ user }) => user)].includes(id);
+    // A whole class fits, and also its teacher.
+    const guests = players.filter((player) => player.user !== organizer);
+    if (!known && guests.length >= CLASS_SIZE) {
       throw new ConflictException('This game is full');
     }
     await this.players.add(code, user, termOf(game));

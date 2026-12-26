@@ -18,12 +18,12 @@ import {
   totals,
   trend,
 } from '../results/statistics';
+import { CLASS_SIZE } from '../shared/constants/class-size';
 import { UsersRepository } from '../users/repositories/users.repository';
 import { ClassesRepository } from './classes.repository';
 import { ClassDocument } from './classes.schema';
 
 const MAX_CLASSES = 50;
-const MAX_MEMBERS = 300;
 const NOBODY = '(compte esborrat)';
 
 @Injectable()
@@ -72,7 +72,7 @@ export class ClassesService {
     if (found.owner === user) {
       throw new BadRequestException('This class is yours');
     }
-    const joined = await this.classesDB.addMember(found._id, user, MAX_MEMBERS);
+    const joined = await this.classesDB.addMember(found._id, user, CLASS_SIZE);
     if (!joined) throw new BadRequestException('The class is full');
     return { _id: found._id, name: found.name };
   }

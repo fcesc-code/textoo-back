@@ -6,6 +6,7 @@ import { AppModule } from '../app.module';
 import { GameStore } from './game-store';
 import { Game } from './game.interfaces';
 import { SILENT_AFTER } from './players.repository';
+import { PLAYERS } from './players.schema';
 
 class GamesInMemory extends GameStore {
   games = new Map<string, Game>();
@@ -327,6 +328,30 @@ describe('Games of the API', () => {
     // One tells it for all of them.
     expect(store.changes - before).toBeLessThan(arrivals.length / 2);
     expect(online(code).sort()).toEqual(['anna', 'biel', 'carla']);
+  });
+
+  it('should have place for a whole class and its teacher', async () => {
+    const code = await create();
+    const seats = (from: number, to: number) =>
+      Array.from({ length: to - from }, (_, n) => ({
+        game: code,
+        user: `guest ${from + n}`,
+        alias: 'guest',
+        avatar: '',
+        online: false,
+      }));
+    // Biel is invited.
+    await model(PLAYERS).insertMany(seats(1, 49));
+    expect((await join('carla', code)).status).toBeLessThan(300);
+    expect((await join('anna', code)).status).toBeLessThan(300);
+    expect((await join('biel', code)).status).toBeLessThan(300);
+    await model(PLAYERS).deleteOne({ game: code, user: people.carla.id });
+    await model(PLAYERS).insertMany(seats(49, 50));
+    expect(await join('carla', code)).toMatchObject({
+      status: 409,
+      body: { message: 'This game is full' },
+    });
+    expect((await join('anna', code)).status).toBeLessThan(300);
   });
 
   it('should tell the others only what changes', async () => {
