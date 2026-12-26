@@ -33,6 +33,13 @@ export interface AbstractActivityConstructor extends ActivityConstructor {
   type: ActivityType;
 }
 
+/** Who can play an activity. Those of before do not say it: they are public. */
+export enum Visibility {
+  PUBLIC = 'public',
+  /** Only the author, their classes and their games. */
+  CLASSES = 'classes',
+}
+
 export enum ActivityType {
   SELECT_TEXT = 'select_text',
   FILL_GAPS = 'fill_gaps',

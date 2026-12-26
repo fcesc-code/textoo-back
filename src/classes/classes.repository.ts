@@ -52,6 +52,15 @@ export class ClassesRepository {
       .exec();
   }
 
+  /** If the teacher has given this activity to a class where the user is. */
+  async isStudent(user: string, owner: string, activity: string) {
+    return !!(await this.ClassModel.exists({
+      owner,
+      activities: activity,
+      'members.user': user,
+    }).exec());
+  }
+
   /** The class of a code, unless it is of who asks for it. */
   async findByCode(code: string): Promise<ClassDocument | null> {
     return this.ClassModel.findOne({ code: { $eq: code } })

@@ -16,6 +16,7 @@ import { ApiBearerAuth } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
 import { OptionalSessionGuard } from '../../auth/guards/optional-session.guard';
 import { withoutSolutions } from '../services/without-solutions';
+import { AccessService } from '../services/access.service';
 import { SolutionsService } from '../services/solutions.service';
 import type { Response } from 'express';
 import type { SessionRequest } from '../../auth/interfaces/session.interface';
@@ -24,6 +25,7 @@ import type { SessionRequest } from '../../auth/interfaces/session.interface';
 export class SharedActivitiesController {
   constructor(
     private activityDB: SharedActivitiesRepository,
+    private access: AccessService,
     private solutions: SolutionsService,
   ) {}
 
@@ -33,14 +35,17 @@ export class SharedActivitiesController {
     return res.status(HttpStatus.OK).json(data);
   }
 
-  /** Like the list of all of them, for everybody. */
+  /** Like the list of all of them, for everybody, but some are not. */
   @Get('/:activityId')
+  @UseGuards(OptionalSessionGuard)
   async getById(
+    @Req() { user }: SessionRequest,
     @Res() res: Response,
     @Param('activityId', ValidActivityIdPipe) activityId: string,
   ): Promise<Response> {
     const data = await this.activityDB.findById(activityId);
     if (!data) throw new NotFoundException('Activity not found');
+    await this.access.check(data, user ? String(user._id) : null);
     return res.status(HttpStatus.OK).json(withoutSolutions(data));
   }
 
@@ -64,10 +69,14 @@ export class SharedActivitiesController {
   @ApiBearerAuth('access_token')
   @UseGuards(AuthGuard('jwt'))
   async getByUserId(
+    @Req() { user }: SessionRequest,
     @Res() res: Response,
     @Param('userId') userId: string,
   ): Promise<Response> {
-    const data = await this.activityDB.findByUserId(userId);
+    const data = await this.activityDB.findByUserId(
+      userId,
+      userId === String(user._id),
+    );
     if (!data) {
       return res.status(HttpStatus.NOT_FOUND).json({
         message: `No activities found for this user`,
@@ -133,7 +142,9 @@ export class SharedActivitiesController {
   ): Promise<ActivityDto> {
     const activity: any = await this.activityDB.findById(activityId);
     if (!activity) throw new NotFoundException('Activity not found');
-    await this.solutions.check(activity, user ? String(user._id) : null);
+    const id = user ? String(user._id) : null;
+    await this.access.check(activity, id);
+    await this.solutions.check(activity, id);
     return activity;
   }
 }

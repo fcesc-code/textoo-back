@@ -19,6 +19,8 @@ import {
 } from 'class-validator';
 import { SupportedLanguages } from './../../shared/interfaces/global.interfaces';
 
+import { Visibility } from './activity.interfaces';
+
 const MAX_TEXT = 100_000;
 
 class ScoresInput {
@@ -159,6 +161,11 @@ class ActivityInput {
   @ApiProperty({ enum: SupportedLanguages })
   @IsEnum(SupportedLanguages)
   language: SupportedLanguages;
+
+  @ApiProperty({ enum: Visibility })
+  @IsOptional()
+  @IsEnum(Visibility)
+  visibility?: Visibility;
 
   @ApiProperty()
   @IsString()

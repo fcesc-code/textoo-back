@@ -6,6 +6,7 @@ import { PLAYERS } from './players.schema';
 
 /** Browsers run the timers of hidden tabs only once a minute. */
 export const SILENT_AFTER = 90_000;
+const EARLY = 10_000;
 
 /** What the players of a game have in common. */
 export interface GameTerm {
@@ -46,6 +47,16 @@ export class PlayersRepository {
 
   async has(game: string, user: string): Promise<boolean> {
     return !!(await this.PlayerModel.exists({ game, user }).exec());
+  }
+
+  /** Also when it is over. The clock of the page can be some seconds early. */
+  async hasStarted(activity: string, user: string): Promise<boolean> {
+    const now = new Date(Date.now() + EARLY);
+    return !!(await this.PlayerModel.exists({
+      activity,
+      user,
+      from: { $lte: now },
+    }).exec());
   }
 
   /** If somebody is in a game with this activity now, or if this user is. */

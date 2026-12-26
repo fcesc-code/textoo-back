@@ -709,6 +709,93 @@ describe('API', () => {
     await as(teacher, 'DELETE', `${ACTIVITIES}/${other}`);
   });
 
+  it('should keep some activities for the classes of their author', async () => {
+    const teacher = token;
+    const student = otherToken;
+    const as = (who: string, method: string, path: string, body?: any) => {
+      token = who;
+      return call(method, path, body);
+    };
+    const wrong = { ...BEST_OPTION, visibility: 'nobody' };
+    expect((await as(teacher, 'POST', ACTIVITIES, wrong)).status).toBe(400);
+    const own = { ...BEST_OPTION, visibility: 'classes' };
+    const { activity } = (await as(teacher, 'POST', ACTIVITIES, own)).body;
+    const path = `/activities/${activity._id}`;
+    const seenBy = async (who: string) => [
+      (await as(who, 'GET', path)).status,
+      (await as(who, 'GET', `${path}/solutions`)).status,
+    ];
+    const listed = async (who: string, list: string) =>
+      (await as(who, 'GET', `/activities/${list}`)).body.some(
+        ({ _id }: { _id: string }) => _id === activity._id,
+      );
+    const play = () =>
+      as(student, 'POST', '/results', {
+        activityId: activity._id,
+        seconds: 1,
+        choices: [{ question: '1', option: 0 }],
+      });
+    expect(await seenBy(teacher)).toEqual([200, 200]);
+    expect(await seenBy(student)).toEqual([404, 404]);
+    expect(await seenBy('')).toEqual([404, 404]);
+    expect((await play()).status).toBe(404);
+    expect(await listed(teacher, `byUser/${userId}`)).toBe(true);
+    for (const list of [
+      `byUser/${userId}`,
+      'all',
+      'byType/best_option',
+      'byLanguage/ca',
+      'byKeyword/cats',
+      'byTitle/A title',
+    ]) {
+      expect(await listed(student, list)).toBe(false);
+    }
+
+    // Nobody else can give it to a class.
+    const classOf = async (who: string) => {
+      const { body } = await as(who, 'POST', '/classes', { name: 'Private' });
+      const activities = { activities: [activity._id] };
+      const { status } = await as(
+        who,
+        'PUT',
+        `/classes/${body._id}/activities`,
+        activities,
+      );
+      return { ...body, status };
+    };
+    const theirs = await classOf(student);
+    expect(theirs.status).toBe(400);
+    const mine = await classOf(teacher);
+    expect(mine.status).toBe(204);
+    expect(await seenBy(student)).toEqual([404, 404]);
+    await as(student, 'POST', '/classes/join', { code: mine.code });
+    expect(await seenBy(student)).toEqual([200, 200]);
+    expect((await play()).status).toBe(201);
+
+    // Later it can be for everybody.
+    const change = (visibility: string) =>
+      as(teacher, 'PUT', `${ACTIVITIES}/${activity._id}`, { visibility });
+    expect((await change('public')).status).toBe(200);
+    expect(await listed('', 'all')).toBe(true);
+    expect(await seenBy('')).toEqual([200, 200]);
+    // Those who already had it do not keep it.
+    await as(student, 'PUT', `/classes/${theirs._id}/activities`, {
+      activities: [activity._id],
+    });
+    await change('classes');
+    expect(
+      (await as(student, 'GET', `/classes/${theirs._id}/results`)).body
+        .activities,
+    ).toEqual([]);
+    for (const [who, id] of [
+      [student, theirs._id],
+      [teacher, mine._id],
+    ]) {
+      await as(who, 'DELETE', `/classes/${id}`);
+    }
+    await as(teacher, 'DELETE', `${ACTIVITIES}/${activity._id}`);
+  });
+
   it('should delete an account and keep the activities without an author', async () => {
     const mine = token;
     const LEAVER = { ...USER, alias: 'leaver', email: 'leaver@example.test' };
@@ -727,6 +814,8 @@ describe('API', () => {
       { _id: 'owned', owner: leaverId, users },
       { _id: 'joined', owner: userId, users },
     ]);
+    const hidden = { ...BEST_OPTION, visibility: 'classes' };
+    const { body: kept } = await call('POST', ACTIVITIES, hidden);
     await call('POST', '/results', { activityId: theirs._id, seconds: 1 });
     const leaverClass = await call('POST', '/classes', { name: 'Theirs' });
     token = mine;
@@ -763,6 +852,11 @@ describe('API', () => {
       { _id: 'owned', users: [userId] },
     ]);
     expect(await records.find().toArray()).toEqual([{ _id: userId }]);
+    const all = db.collection('activities');
+    expect(await all.countDocuments({ visibility: 'classes' })).toBe(0);
+    expect((await call('GET', `/activities/${kept.activity._id}`)).status).toBe(
+      404,
+    );
     const { results, classes } = db.models;
     expect(await results.countDocuments({ user: leaverId })).toBe(0);
     expect(leaverClass.status).toBe(201);
