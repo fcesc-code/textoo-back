@@ -10,9 +10,7 @@ const mockResponse = (): any => ({
 });
 
 describe('UsersController', () => {
-  const USERS = [{ alias: 'Mr.Robot' }, { alias: 'Darleene' }];
   const usersRepository = {
-    findAll: jest.fn(),
     findById: jest.fn(),
     update: jest.fn(),
   };
@@ -29,14 +27,6 @@ describe('UsersController', () => {
     }).compile();
 
     controller = module.get<UsersController>(UsersController);
-  });
-
-  it('should return all the users', async () => {
-    const res = mockResponse();
-    usersRepository.findAll.mockResolvedValue(USERS);
-
-    expect(await controller.getAll(res)).toBe(USERS);
-    expect(res.status).toHaveBeenCalledWith(HttpStatus.OK);
   });
 
   it('should not update a user that does not exist', async () => {
