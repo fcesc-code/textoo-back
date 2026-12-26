@@ -413,7 +413,8 @@ describe('API', () => {
     const send = (message: unknown) =>
       call('POST', '/site-errors', {
         message,
-        stack: 'at https://site.test/main.js?user=1:2:3 for some.one@mail.test',
+        stack:
+          'at https://site.test/main.js?user=1:2:3 for some.one@mail.test\nrun@https://site.test/a.js:4:5 eyJh.eyJi.c',
         page: '/login?returnUrl=%2Fhome',
         user: 'someone',
       });
@@ -424,7 +425,8 @@ describe('API', () => {
     expect(JSON.parse(log.mock.calls[0][0])).toEqual({
       severity: 'ERROR',
       message: 'Site error: It is\nbroken',
-      stack: 'at https://site.test/main.js:2:3 for (email)',
+      stack:
+        'at https://site.test/main.js:2:3 for (email)\nrun@https://site.test/a.js:4:5 (session)',
       page: '/login',
     });
     log.mockRestore();

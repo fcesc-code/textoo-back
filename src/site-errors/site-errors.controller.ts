@@ -41,6 +41,15 @@ export class SiteErrorsController {
 /** Without what could say who it is, or open something. */
 const clean = (text: string) =>
   text
-    .replace(/[^\s@/]+@[^\s@/]+/g, '(email)')
-    .replace(/[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,}/g, '(session)')
-    .replace(/\?[^\s:)]*/g, '');
+    .split(/(\s)/)
+    .map((word) => {
+      if (word.includes('eyJ')) return '(session)';
+      // Firefox writes the places as name@https://...
+      if (word.replaceAll('@http', '').includes('@')) return '(email)';
+      const [address, ...query] = word.split('?');
+      if (!query.length) return word;
+      // The line and the column come after the address.
+      const place = query.join('?').split(':').slice(1);
+      return [address, ...place].join(':');
+    })
+    .join('');
