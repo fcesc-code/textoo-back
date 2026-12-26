@@ -408,6 +408,36 @@ describe('API', () => {
     expect((await call('GET', `/activities/${_id}`)).status).toBe(404);
   });
 
+  it('should give in the lists only what they show', async () => {
+    const sent = { ...ACTIVITY, questions: SOLUTIONS };
+    const created = await call('POST', TRANSFORM_ASPECT, sent);
+    const { _id } = created.body.activity;
+    const lists = async () => [
+      (await call('GET', '/activities/all')).body,
+      (await call('GET', `/activities/byUser/${userId}`)).body,
+    ];
+    for (const [activity, ...others] of await lists()) {
+      expect(others).toEqual([]);
+      expect(activity).toMatchObject({ _id, title: sent.title });
+      expect(activity.author).toBe(userId);
+      expect(activity).not.toHaveProperty('text');
+      expect(activity).not.toHaveProperty('questions');
+    }
+
+    // As some old ones: only their author can see them, to finish them.
+    const { db } = app.get(getConnectionToken('activities'));
+    await db
+      .collection('activities')
+      .updateOne(
+        { title: sent.title },
+        { $unset: { 'questions.0.providedText': 1 } },
+      );
+    const [all, own] = await lists();
+    expect(all).toEqual([]);
+    expect(own.length).toBe(1);
+    await call('DELETE', `${TRANSFORM_ASPECT}/${_id}`);
+  });
+
   it('should refuse an activity that could not be played', async () => {
     const [question] = QUESTIONS;
     const wrong = [

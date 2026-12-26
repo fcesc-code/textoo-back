@@ -15,7 +15,7 @@ import { ValidActivityIdPipe } from '../pipes/valid-id-activity.pipe';
 import { ApiBearerAuth } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
 import { OptionalSessionGuard } from '../../auth/guards/optional-session.guard';
-import { isComplete, withoutSolutions } from '../services/without-solutions';
+import { withoutSolutions } from '../services/without-solutions';
 import { SolutionsService } from '../services/solutions.service';
 import type { Response } from 'express';
 import type { SessionRequest } from '../../auth/interfaces/session.interface';
@@ -29,10 +29,8 @@ export class SharedActivitiesController {
 
   @Get('/all')
   async getAll(@Res() res: Response): Promise<Response> {
-    const data = await this.activityDB.findAll();
-    return res
-      .status(HttpStatus.OK)
-      .json(data.map(withoutSolutions).filter(isComplete));
+    const data = await this.activityDB.findPlayable();
+    return res.status(HttpStatus.OK).json(data);
   }
 
   /** Like the list of all of them, for everybody. */
@@ -59,7 +57,7 @@ export class SharedActivitiesController {
         message: `No activities found for the ${type} type`,
       });
     }
-    return res.status(HttpStatus.OK).json(data.map(withoutSolutions));
+    return res.status(HttpStatus.OK).json(data);
   }
 
   @Get('/byUser/:userId')
@@ -75,7 +73,7 @@ export class SharedActivitiesController {
         message: `No activities found for this user`,
       });
     }
-    return res.status(HttpStatus.OK).json(data.map(withoutSolutions));
+    return res.status(HttpStatus.OK).json(data);
   }
 
   @Get('/byKeyword/:keyword')
@@ -91,7 +89,7 @@ export class SharedActivitiesController {
         message: `No activities found for the ${keyword} keyword`,
       });
     }
-    return res.status(HttpStatus.OK).json(data.map(withoutSolutions));
+    return res.status(HttpStatus.OK).json(data);
   }
 
   @Get('/byLanguage/:language')
@@ -107,7 +105,7 @@ export class SharedActivitiesController {
         message: `No activities found for the ${language} language`,
       });
     }
-    return res.status(HttpStatus.OK).json(data.map(withoutSolutions));
+    return res.status(HttpStatus.OK).json(data);
   }
 
   @Get('/byTitle/:title')
@@ -123,7 +121,7 @@ export class SharedActivitiesController {
         message: `No activities found with title: ${title}`,
       });
     }
-    return res.status(HttpStatus.OK).json(data.map(withoutSolutions));
+    return res.status(HttpStatus.OK).json(data);
   }
 
   /** The whole activity: to correct what was answered, or to edit it. */
