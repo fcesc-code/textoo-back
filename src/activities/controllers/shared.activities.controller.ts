@@ -24,9 +24,8 @@ export class SharedActivitiesController {
     return res.status(HttpStatus.OK).json(data);
   }
 
+  /** Like the list of all of them, for everybody. */
   @Get('/:activityId')
-  @ApiBearerAuth('access_token')
-  @UseGuards(AuthGuard('jwt'))
   async getById(
     @Res() res,
     @Param('activityId', ValidActivityIdPipe) activityId: string,

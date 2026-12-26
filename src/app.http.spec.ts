@@ -108,7 +108,6 @@ describe('API', () => {
     ['POST', '/account/delete'],
     ['PUT', '/auth/password'],
     ['GET', '/groups/all'],
-    ['GET', `/activities/${UNKNOWN}`],
     ['GET', `/records/${UNKNOWN}`],
     ['POST', '/groups'],
     ['POST', '/records'],
@@ -472,6 +471,18 @@ describe('API', () => {
     );
     expect((await call('DELETE', path)).status).toBe(200);
     expect((await call('DELETE', path)).status).toBe(400);
+  });
+
+  it('should let anybody open an activity, but not change it', async () => {
+    const created = await call('POST', ACTIVITIES, BEST_OPTION);
+    const { _id } = created.body.activity;
+    token = '';
+    const { status, body } = await call('GET', `/activities/${_id}`);
+    expect([status, body.title]).toEqual([200, 'A title']);
+    expect((await call('GET', `/activities/${UNKNOWN}`)).status).toBe(404);
+    const own = `${ACTIVITIES}/${_id}`;
+    expect((await call('PUT', own, { title: 'x' })).status).toBe(401);
+    expect((await call('DELETE', own)).status).toBe(401);
   });
 
   it('should correct the answers and show the progress', async () => {
