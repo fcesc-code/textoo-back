@@ -10,9 +10,15 @@ const PlayersSchema = new mongoose.Schema({
   avatar: String,
   online: Boolean,
   seen: Date,
+  /** What they play, and while they do. */
+  activity: String,
+  from: Date,
+  until: Date,
   // MongoDB deletes the document at this time.
   expires: { type: Date, index: { expireAfterSeconds: 0 } },
 });
 PlayersSchema.index({ game: 1, user: 1 }, { unique: true });
+
+PlayersSchema.index({ activity: 1, until: 1 });
 
 export { PlayersSchema };

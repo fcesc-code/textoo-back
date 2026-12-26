@@ -3,6 +3,7 @@ import {
   Get,
   NotFoundException,
   Param,
+  Req,
   Res,
   HttpStatus,
   UseGuards,
@@ -13,10 +14,15 @@ import { MODELS } from '../models/activities.models';
 import { ValidActivityIdPipe } from '../pipes/valid-id-activity.pipe';
 import { ApiBearerAuth } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
+import { OptionalSessionGuard } from '../../auth/guards/optional-session.guard';
+import { SolutionsService } from '../services/solutions.service';
 
 @Controller(`${MODELS.root}`)
 export class SharedActivitiesController {
-  constructor(private activityDB: SharedActivitiesRepository) {}
+  constructor(
+    private activityDB: SharedActivitiesRepository,
+    private solutions: SolutionsService,
+  ) {}
 
   @Get('/all')
   async getAll(@Res() res): Promise<ActivityDto[]> {
@@ -113,5 +119,18 @@ export class SharedActivitiesController {
       });
     }
     return res.status(HttpStatus.OK).json(data);
+  }
+
+  /** The whole activity: to correct what was answered, or to edit it. */
+  @Get('/:activityId/solutions')
+  @UseGuards(OptionalSessionGuard)
+  async getSolutions(
+    @Req() { user },
+    @Param('activityId', ValidActivityIdPipe) activityId: string,
+  ): Promise<ActivityDto> {
+    const activity: any = await this.activityDB.findById(activityId);
+    if (!activity) throw new NotFoundException('Activity not found');
+    await this.solutions.check(activity, user ? String(user._id) : null);
+    return activity;
   }
 }

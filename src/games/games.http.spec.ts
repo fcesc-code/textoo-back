@@ -378,6 +378,65 @@ describe('Games of the API', () => {
     expect(game(code).status.closed).toBe(true);
   });
 
+  it('should keep the solutions from the players until the end', async () => {
+    const own = await as('anna', 'POST', '/activities/best-option-activities', {
+      title: 'Only for this game',
+      language: 'ca',
+      text: '<p>One two three</p>',
+      keywords: [],
+      scores: { scorePerQuestion: 5, timeToComplete: 0 },
+      questions: [
+        {
+          id: '1',
+          position: 6,
+          options: [
+            { text: 'a', correct: true, index: 1 },
+            { text: 'b', correct: false, index: 2 },
+          ],
+        },
+      ],
+    });
+    const id = own.body.activity._id;
+    const solutions = async (who: string) =>
+      (await as(who, 'GET', `/activities/${id}/solutions`)).status;
+    const practise = async (who: string) =>
+      (await as(who, 'POST', '/results', { activityId: id, seconds: 1 }))
+        .status;
+    // The start is also in the documents of the players.
+    const begin = async (code: string) => {
+      startAt(code, -10);
+      await model('groups', 'players').updateMany(
+        { game: code },
+        { $set: { from: new Date(Date.now() - 10_000) } },
+      );
+    };
+
+    const code = await create({ activityId: id, players: [] });
+    await join('biel', code);
+    expect(await solutions('biel')).toBe(200);
+    await begin(code);
+    expect(await solutions('biel')).toBe(409);
+    expect(await practise('biel')).toBe(409);
+    // It could be a player without the session.
+    expect(await solutions('')).toBe(403);
+    // Who is not in the game, and the author.
+    expect(await solutions('carla')).toBe(200);
+    expect(await practise('carla')).toBe(201);
+    expect(await solutions('anna')).toBe(200);
+    // Leaving is not enough.
+    await as('biel', 'POST', `/games/${code}/leave`);
+    expect(await solutions('biel')).toBe(409);
+    await join('biel', code);
+    expect((await answer('biel', code, 0)).body.points).toBe(5);
+    expect(await solutions('biel')).toBe(409);
+    startAt(code, -301);
+    await as('biel', 'POST', `/games/${code}/close`);
+    expect(game(code).status.closed).toBe(true);
+    expect(await solutions('biel')).toBe(200);
+    expect(await practise('biel')).toBe(201);
+    expect(await solutions('')).toBe(200);
+  });
+
   it('should start again when it is edited, and keep the progress', async () => {
     const code = await create();
     await join('biel', code);

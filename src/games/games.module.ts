@@ -9,8 +9,7 @@ import { FirestoreGameStore } from './firestore-game-store';
 import { GameStore } from './game-store';
 import { GamesController } from './games.controller';
 import { GamesService } from './games.service';
-import { PlayersRepository } from './players.repository';
-import { PLAYERS, PlayersSchema } from './players.schema';
+import { PlayersModule } from './players.module';
 import { TURNS, TurnsSchema } from './turns.schema';
 import { TurnsService } from './turns.service';
 
@@ -18,20 +17,17 @@ import { TurnsService } from './turns.service';
   imports: [
     ActivitiesModule,
     AttemptsModule,
+    PlayersModule,
     ResultsModule,
     UsersModule,
     MongooseModule.forFeature(
-      [
-        { name: PLAYERS, schema: PlayersSchema },
-        { name: TURNS, schema: TurnsSchema },
-      ],
+      [{ name: TURNS, schema: TurnsSchema }],
       DB_GROUPS_COLLECTION,
     ),
   ],
   controllers: [GamesController],
   providers: [
     GamesService,
-    PlayersRepository,
     TurnsService,
     { provide: GameStore, useClass: FirestoreGameStore },
   ],

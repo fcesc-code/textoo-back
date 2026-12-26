@@ -8,6 +8,14 @@ import { PLAYERS } from './players.schema';
 /** Browsers run the timers of hidden tabs only once a minute. */
 export const SILENT_AFTER = 90_000;
 
+/** What the players of a game have in common. */
+export interface GameTerm {
+  activity: string;
+  from: Date;
+  until: Date;
+  expires: Date;
+}
+
 export interface GamePlayer {
   user: string;
   alias: string;
@@ -24,7 +32,7 @@ export class PlayersRepository {
   constructor(
     @InjectModel(PLAYERS, DB_GROUPS_COLLECTION)
     private PlayerModel: Model<
-      GamePlayer & { game: string; seen?: Date; expires: Date }
+      GamePlayer & GameTerm & { game: string; seen?: Date }
     >,
   ) {}
 
@@ -41,7 +49,26 @@ export class PlayersRepository {
     return !!(await this.PlayerModel.exists({ game, user }).exec());
   }
 
-  async invite(game: string, users: PublicUser[], expires: Date) {
+  /** If somebody is in a game with this activity now, or if this user is. */
+  async isPlaying(activity: string, user?: string): Promise<boolean> {
+    const now = new Date();
+    return !!(await this.PlayerModel.exists({
+      activity: { $eq: activity },
+      from: { $lte: now },
+      until: { $gt: now },
+      ...(user ? { user } : {}),
+    }).exec());
+  }
+
+  /** The game is over for all of them. */
+  async release(game: string): Promise<void> {
+    await this.PlayerModel.updateMany(
+      { game },
+      { $set: { until: new Date() } },
+    ).exec();
+  }
+
+  async invite(game: string, users: PublicUser[], term: GameTerm) {
     await this.PlayerModel.insertMany(
       users.map((user) => ({
         game,
@@ -49,12 +76,12 @@ export class PlayersRepository {
         alias: user.alias,
         avatar: user.avatar ?? '',
         online: false,
-        expires,
+        ...term,
       })),
     );
   }
 
-  async add(game: string, user: PublicUser, expires: Date): Promise<void> {
+  async add(game: string, user: PublicUser, term: GameTerm): Promise<void> {
     await this.PlayerModel.updateOne(
       { game, user: String(user._id) },
       {
@@ -64,7 +91,7 @@ export class PlayersRepository {
           online: true,
           seen: new Date(),
         },
-        $setOnInsert: { expires },
+        $setOnInsert: term,
       },
       { upsert: true },
     ).exec();

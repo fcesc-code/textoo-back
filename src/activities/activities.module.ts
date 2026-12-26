@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
+import { PlayersModule } from '../games/players.module';
 import { DB_ACTIVITIES_COLLECTION } from '../shared/constants/collections';
 import { MODELS } from './models/activities.models';
 
@@ -21,9 +22,11 @@ import { SharedActivitiesRepository } from './repositories/shared.activities.rep
 import { SharedActivitiesController } from './controllers/shared.activities.controller';
 
 import { SharedActivitiesService } from './services/shared.activities.service';
+import { SolutionsService } from './services/solutions.service';
 
 @Module({
   imports: [
+    PlayersModule,
     MongooseModule.forFeature(
       [
         {
@@ -58,7 +61,8 @@ import { SharedActivitiesService } from './services/shared.activities.service';
     TransformAspectActivitiesRepository,
     SharedActivitiesRepository,
     SharedActivitiesService,
+    SolutionsService,
   ],
-  exports: [SharedActivitiesRepository],
+  exports: [SharedActivitiesRepository, SolutionsService],
 })
 export class ActivitiesModule {}

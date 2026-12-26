@@ -31,6 +31,8 @@ Each part of `src` is a module:
 | `classes`                  | The classes, their students and their activities.                           |
 | `games`                    | The group games: who plays, the answers and the results.                    |
 
+The solutions of an activity have their own address, `/activities/:id/solutions`. It refuses them to those who are in a group game with that activity, until the game is over.
+
 Everything that arrives is checked with the classes of the folders `dtos`. What is not there is ignored.
 
 ## How to start it

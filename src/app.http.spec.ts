@@ -479,7 +479,16 @@ describe('API', () => {
     token = '';
     const { status, body } = await call('GET', `/activities/${_id}`);
     expect([status, body.title]).toEqual([200, 'A title']);
-    expect((await call('GET', `/activities/${UNKNOWN}`)).status).toBe(404);
+    const solved = await call('GET', `/activities/${_id}/solutions`);
+    expect(solved.body).toMatchObject({ questions: QUESTIONS });
+    for (const path of [UNKNOWN, `${UNKNOWN}/solutions`]) {
+      expect((await call('GET', `/activities/${path}`)).status).toBe(404);
+    }
+    token = 'false';
+    expect((await call('GET', `/activities/${_id}/solutions`)).status).toBe(
+      200,
+    );
+    token = '';
     const own = `${ACTIVITIES}/${_id}`;
     expect((await call('PUT', own, { title: 'x' })).status).toBe(401);
     expect((await call('DELETE', own)).status).toBe(401);

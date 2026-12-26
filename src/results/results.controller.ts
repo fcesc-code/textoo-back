@@ -12,6 +12,7 @@ import {
 import { AuthGuard } from '@nestjs/passport';
 import { ApiBearerAuth } from '@nestjs/swagger';
 import { SharedActivitiesRepository } from '../activities/repositories/shared.activities.repository';
+import { SolutionsService } from '../activities/services/solutions.service';
 import { AttemptsService } from '../shared/attempts/attempts.service';
 import { isMongoId } from 'class-validator';
 import { Period, since, weeksOf } from './dtos/period.dto';
@@ -39,12 +40,16 @@ export class ResultsController {
     private resultsDB: ResultsRepository,
     private activitiesDB: SharedActivitiesRepository,
     private attempts: AttemptsService,
+    private solutions: SolutionsService,
   ) {}
 
   @Post()
   async create(@Req() { user }, @Body() input: ResultInput) {
     const id = String(user._id);
     await this.attempts.add([{ of: ['result', id], max: 300, minutes: 60 }]);
+    const activity: any = await this.activitiesDB.findById(input.activityId);
+    // The marks also say what is right.
+    if (activity) await this.solutions.check(activity, id);
     const { correct, incorrect, unanswered, points, maxPoints } =
       await this.results.save(id, input);
     return { correct, incorrect, unanswered, points, maxPoints };
