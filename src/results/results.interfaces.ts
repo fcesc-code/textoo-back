@@ -4,6 +4,8 @@ export interface AnswerDetail {
   /** The id of the question, or the index of the fragment. */
   question: string;
   value: AnswerValue;
+  /** The right answer. */
+  right: string;
   /** What was answered, only when it was wrong. */
   given?: string;
 }

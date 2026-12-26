@@ -114,6 +114,8 @@ describe('API', () => {
     ['POST', '/records'],
     ['POST', '/results'],
     ['GET', '/results/me'],
+    ['GET', '/results/authored'],
+    ['GET', `/results/authored/${UNKNOWN}`],
     ['POST', '/activities/best-option-activities'],
     ['POST', '/activities/select-text-activities'],
     ['POST', '/activities/transform-aspect-activities'],
@@ -512,6 +514,44 @@ describe('API', () => {
     await call('DELETE', `${ACTIVITIES}/${activityId}`);
     // The progress stays when the activity is deleted.
     expect((await call('GET', '/results/me')).body.totals.played).toBe(2);
+  });
+
+  it('should show to the authors how others do', async () => {
+    const created = await call('POST', ACTIVITIES, BEST_OPTION);
+    const activityId = created.body.activity._id;
+    const play = (option: number) =>
+      call('POST', '/results', {
+        activityId,
+        seconds: 30,
+        choices: [{ question: '1', option }],
+      });
+    const own = token;
+    // The tests of the author do not count.
+    await play(0);
+    token = otherToken;
+    await play(1);
+    await play(1);
+    await play(0);
+    const path = `/results/authored/${activityId}`;
+    expect((await call('GET', path)).status).toBe(404);
+    expect((await call('GET', '/results/authored')).body.activities).toEqual(
+      [],
+    );
+
+    token = own;
+    const all = await call('GET', '/results/authored?days=30');
+    expect(all.body).toMatchObject({ people: 1, totals: { played: 3 } });
+    expect(all.body.weeks.length).toBe(5);
+    expect(all.body.hardest[0]).toMatchObject({ activity: activityId });
+    expect(JSON.stringify(all.body)).not.toContain('user');
+    const one = (await call('GET', path)).body;
+    expect(one.title).toBe('A title');
+    expect(one.questions).toMatchObject([
+      { right: 'a', accuracy: 33.3, mistakes: [{ given: 'b', times: 2 }] },
+    ]);
+    expect((await call('GET', '/results/authored?days=no')).status).toBe(400);
+    expect((await call('GET', '/results/authored/no')).status).toBe(404);
+    await call('DELETE', `${ACTIVITIES}/${activityId}`);
   });
 
   it('should delete an account and keep the activities without an author', async () => {

@@ -4,6 +4,7 @@ import {
   byQuestion,
   byType,
   byWeek,
+  hardestQuestions,
   monday,
   stuckQuestions,
   totals,
@@ -16,7 +17,7 @@ describe('statistics', () => {
   const daysAgo = (days: number) =>
     new Date(NOW.getTime() - days * 24 * 60 * 60 * 1000);
   const detail = (question: string, value: string, given?: string) =>
-    ({ question, value, given }) as AnswerDetail;
+    ({ question, value, right: 'r', given }) as AnswerDetail;
   const result = (days: number, values: Partial<Result>): Result => ({
     _id: String(days),
     user: 'u',
@@ -110,7 +111,10 @@ describe('statistics', () => {
     answers.push(result(0, { details: [detail('1', 'correct')] }));
     expect(byQuestion(answers)).toEqual([
       {
+        activity: 'a',
+        title: 'A',
         question: '1',
+        right: 'r',
         answered: 4,
         correct: 1,
         incorrect: 3,
@@ -121,6 +125,37 @@ describe('statistics', () => {
           { given: 'x', times: 1 },
         ],
       },
+    ]);
+  });
+
+  it('should not mix a question with what it was before', () => {
+    const before = { ...detail('1', 'incorrect', 'x'), right: 'old' };
+    const questions = byQuestion([
+      result(2, { details: [before] }),
+      result(1, { details: [detail('1', 'correct')] }),
+    ]);
+    expect(questions.map((q) => [q.right, q.accuracy])).toEqual([
+      ['old', 0],
+      ['r', 100],
+    ]);
+  });
+
+  it('should find the hardest questions', () => {
+    const results = [
+      result(2, {
+        details: [
+          detail('1', 'correct'),
+          detail('2', 'correct'),
+          detail('3', 'unanswered'),
+        ],
+      }),
+      result(1, {
+        details: [detail('1', 'correct'), detail('2', 'incorrect')],
+      }),
+    ];
+    expect(hardestQuestions(results).map((q) => q.question)).toEqual([
+      '3',
+      '2',
     ]);
   });
 
@@ -139,6 +174,7 @@ describe('statistics', () => {
         title: 'A',
         type: 'best_option',
         question: '2',
+        right: 'r',
         given: 'z',
         failed: 2,
       },
