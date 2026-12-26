@@ -33,6 +33,8 @@ Each part of `src` is a module:
 
 The solutions of an activity have their own address, `/activities/:id/solutions`. It refuses them to those who are in a group game with that activity, until the game is over.
 
+The mistakes take points away, so that answering without knowing gives nothing on average: in an activity with options, one part of the points of the question for each wrong option; when selecting text, the same as a right answer for each selection that has nothing to do with the right ones. The rules are in `results/grade.ts`, and the page has the same ones to show the points at once.
+
 Everything that arrives is checked with the classes of the folders `dtos`. What is not there is ignored.
 
 ## How to start it

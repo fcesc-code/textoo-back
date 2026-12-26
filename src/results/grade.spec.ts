@@ -1,4 +1,4 @@
-import { grade } from './grade';
+import { grade, pointsOf } from './grade';
 
 describe('grade', () => {
   const input = (answers: object) => ({
@@ -50,6 +50,7 @@ describe('grade', () => {
         { question: '2', value: 'incorrect', right: 'good', given: 'bad' },
         { question: '3', value: 'unanswered', right: 'good' },
       ],
+      penalty: 1,
     });
   });
 
@@ -78,6 +79,47 @@ describe('grade', () => {
 
   it('should not count twice the same selection', () => {
     expect(select([0, 2], [0, 2])[0]).toEqual([1, 0, 1]);
+  });
+
+  it('should give nothing for selecting everything', () => {
+    const points = (...places: [number, number][]) => {
+      const selections = places.map(([start, end]) => ({ start, end }));
+      return pointsOf(grade(SELECT_TEXT, input({ selections })), 5);
+    };
+    expect(points([0, 2], [8, 12])).toBe(10);
+    expect(points([0, 2])).toBe(5);
+    expect(points([0, 2], [8, 12], [4, 6])).toBe(5);
+    expect(points([0, 2], [8, 12], [4, 6], [14, 17])).toBe(0);
+    expect(points([4, 6], [14, 17])).toBe(0);
+    // One is nearly right.
+    expect(points([0, 2], [7, 12])).toBe(5);
+  });
+
+  it('should give nothing on average for choosing without knowing', () => {
+    const question = (id: string) => ({
+      id,
+      options: [
+        option('good', true),
+        option('bad', false),
+        option('worse', false),
+        option('worst', false),
+      ],
+    });
+    const activity = {
+      type: 'best_option',
+      questions: ['1', '2', '3', '4'].map(question),
+    };
+    const points = (...options: number[]) => {
+      const choices = options.map((o, i) => ({
+        question: String(i + 1),
+        option: o,
+      }));
+      return pointsOf(grade(activity, input({ choices })), 1);
+    };
+    expect(points(0, 1, 2, 3)).toBe(0);
+    expect(points(0, 0, 0, 1)).toBe(2.67);
+    expect(points(0, 0, 0)).toBe(3);
+    expect(points(1, 1, 1, 1)).toBe(0);
   });
 
   it('should not grade what cannot be played', () => {

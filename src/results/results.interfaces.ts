@@ -15,9 +15,11 @@ export interface Grade {
   incorrect: number;
   unanswered: number;
   details: AnswerDetail[];
+  /** How many right answers the mistakes take away. */
+  penalty: number;
 }
 
-export interface Result extends Grade {
+export interface Result extends Omit<Grade, 'penalty'> {
   _id: string;
   user: string;
   activity: string;

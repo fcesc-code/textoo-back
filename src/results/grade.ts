@@ -9,6 +9,12 @@ const cut = (text: unknown) => String(text).slice(0, 200);
 const count = (details: AnswerDetail[], value: string) =>
   details.filter((detail) => detail.value === value).length;
 
+/** So that choosing without knowing gives nothing on average. */
+function penaltyOf(options: any[]): number {
+  const right = options.filter(({ correct }) => correct).length;
+  return right / (options.length - right);
+}
+
 function gradeOptions(questions: any[], choices: ResultInput['choices']) {
   const chosen = new Map(choices.map((c) => [c.question, c.option]));
   const details = questions.map(({ id, options }): AnswerDetail => {
@@ -24,6 +30,11 @@ function gradeOptions(questions: any[], choices: ResultInput['choices']) {
     incorrect: count(details, 'incorrect'),
     unanswered: count(details, 'unanswered'),
     details,
+    penalty: questions.reduce(
+      (sum, { options }, i) =>
+        details[i].value === 'incorrect' ? sum + penaltyOf(options) : sum,
+      0,
+    ),
   };
 }
 
@@ -61,8 +72,15 @@ function gradeSelections(
     incorrect: wrong.length,
     unanswered: count(details, 'unanswered'),
     details,
+    // Otherwise, selecting everything would be the best answer. Those that
+    // are nearly right already lose their own point.
+    penalty: wrong.filter((s) => !fragments.some((f) => touch(s, f))).length,
   };
 }
+
+/** Never less than nothing, and with two decimals at most. */
+export const pointsOf = ({ correct, penalty }: Grade, perQuestion: number) =>
+  Math.round(perQuestion * Math.max(0, correct - penalty) * 100) / 100;
 
 /** Null when this type of activity cannot be played yet. */
 export function grade(activity: any, input: ResultInput): Grade | null {
