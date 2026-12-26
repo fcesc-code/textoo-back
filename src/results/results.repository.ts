@@ -7,6 +7,11 @@ import { RESULTS } from './results.schema';
 /** The statistics are made with the last ones. */
 const MAX_RESULTS = 5000;
 
+export type Mark = Pick<
+  Result,
+  'user' | 'activity' | 'gameCode' | 'played' | 'points' | 'maxPoints'
+>;
+
 @Injectable()
 export class ResultsRepository {
   constructor(
@@ -45,6 +50,38 @@ export class ResultsRepository {
       activity: { $in: activities },
       user: { $in: users },
     });
+  }
+
+  /** How many times each one has been finished. */
+  async countByActivity(activities: string[]): Promise<Map<string, number>> {
+    if (!activities.length) return new Map();
+    const found = await this.ResultModel.aggregate<{
+      _id: string;
+      plays: number;
+    }>([
+      { $match: { activity: { $in: activities } } },
+      { $group: { _id: '$activity', plays: { $sum: 1 } } },
+    ]).exec();
+    return new Map(found.map(({ _id, plays }) => [_id, plays]));
+  }
+
+  /** All of them, but only the marks: a report can not leave anything out. */
+  async findMarks(
+    users: string[],
+    activities: string[],
+    games: string[],
+  ): Promise<Mark[]> {
+    return this.ResultModel.find({
+      user: { $in: users },
+      $or: [
+        { activity: { $in: activities }, game: { $ne: true } },
+        { gameCode: { $in: games } },
+      ],
+    })
+      .select('user activity gameCode played points maxPoints')
+      .sort({ played: 1 })
+      .lean<Mark[]>()
+      .exec();
   }
 
   async findByGame(gameCode: string): Promise<Result[]> {

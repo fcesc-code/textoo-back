@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import { CLASSES, ClassDocument } from './classes.schema';
+import { CLASSES, ClassDocument, ClassSettings } from './classes.schema';
 import { newCode } from './code';
 
 const DUPLICATED = 11000;
@@ -13,11 +13,14 @@ export class ClassesRepository {
     private ClassModel: Model<ClassDocument>,
   ) {}
 
-  async create(owner: string, name: string): Promise<ClassDocument> {
+  async create(
+    owner: string,
+    settings: ClassSettings & { name: string },
+  ): Promise<ClassDocument> {
     for (let attempt = 1; ; attempt++) {
       try {
         const created = await this.ClassModel.create({
-          name,
+          ...settings,
           owner,
           code: newCode(),
           created: new Date(),
@@ -70,7 +73,7 @@ export class ClassesRepository {
 
   /** False when the class is full. Joining twice changes nothing. */
   async addMember(id: string, user: string, max: number): Promise<boolean> {
-    const filter = { _id: id, 'members.user': { $ne: user } };
+    const filter = { _id: { $eq: id }, 'members.user': { $ne: user } };
     await this.ClassModel.updateOne(
       { ...filter, [`members.${max - 1}`]: { $exists: false } },
       { $push: { members: { user, joined: new Date() } } },
@@ -80,20 +83,25 @@ export class ClassesRepository {
 
   async removeMember(id: string, user: string): Promise<void> {
     await this.ClassModel.updateOne(
-      { _id: id },
+      { _id: { $eq: id } },
       { $pull: { members: { user } } },
     ).exec();
   }
 
   async update(
     id: string,
-    changes: Partial<Pick<ClassDocument, 'name' | 'activities'>>,
+    changes: Partial<
+      Pick<ClassDocument, 'name' | 'activities' | 'assignments'> & ClassSettings
+    >,
   ): Promise<void> {
-    await this.ClassModel.updateOne({ _id: id }, { $set: changes }).exec();
+    await this.ClassModel.updateOne(
+      { _id: { $eq: id } },
+      { $set: changes },
+    ).exec();
   }
 
   async delete(id: string): Promise<void> {
-    await this.ClassModel.deleteOne({ _id: id }).exec();
+    await this.ClassModel.deleteOne({ _id: { $eq: id } }).exec();
   }
 
   /** Their classes are deleted, and they leave those of other people. */

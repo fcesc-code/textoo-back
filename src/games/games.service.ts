@@ -38,6 +38,7 @@ const ATTEMPTS = 5;
 const MAX_PENDING = 10;
 /** The clock of who creates the game can be late. */
 const LATE = 60_000;
+const ONLY_CLASSES = 'Only the games of a class can count';
 const DUPLICATE_KEY = 11000;
 /** The first games have the long id that Firestore gives. */
 const CODE = /^([A-HJKMNP-Z2-9]{6}|[A-Za-z0-9]{20})$/;
@@ -87,13 +88,15 @@ export class GamesService {
     }
     const games = await this.store.findByClass(id);
     return games
-      .map(({ id: code, title, info, status }) => ({
+      .map(({ id: code, title, info, status, gradable, assigned }) => ({
         code,
         title,
         activityTitle: info.activityTitle,
         start: status.start,
         maxTime: status.maxTime,
         closed: status.closed,
+        gradable: !!gradable,
+        assigned: assigned ?? null,
       }))
       .sort(
         (a, b) =>
@@ -116,11 +119,19 @@ export class GamesService {
 
   /** The game starts again, without the answers that it had. */
   async update(code: string, user: string, input: GameInput): Promise<void> {
-    await this.own(code, user);
+    const { assigned } = await this.own(code, user);
     const { game, invited } = await this.build(user, input);
+    if (assigned && game.classId) game.assigned = assigned;
     await this.forget(code);
     await this.store.replace(code, game);
     await this.invite(code, game, invited);
+  }
+
+  /** Without starting it again. */
+  async setGradable(code: string, user: string, gradable: boolean) {
+    const { classId } = await this.own(code, user);
+    if (!classId) throw new BadRequestException(ONLY_CLASSES);
+    await this.store.setGradable(code, gradable);
   }
 
   async delete(code: string, user: string): Promise<void> {
@@ -248,6 +259,9 @@ export class GamesService {
     organizer: string,
     input: GameInput,
   ): Promise<{ game: Game; invited: PublicUser[] }> {
+    if (input.gradable && !input.classId) {
+      throw new BadRequestException(ONLY_CLASSES);
+    }
     const start = new Date(input.start);
     if (start.getTime() < Date.now() - LATE) {
       throw new BadRequestException('The game has to start later');
@@ -261,9 +275,13 @@ export class GamesService {
     if (!activity || !canTeach(activity, organizer)) {
       throw new NotFoundException('Activity not found');
     }
+    await this.activitiesDB.touch([input.activityId]);
     const game: Game = {
       title: input.title,
-      ...(input.classId ? { classId: input.classId } : {}),
+      ...(input.classId
+        ? { classId: input.classId, gradable: !!input.gradable }
+        : {}),
+      assigned: new Date().toISOString(),
       info: {
         activityId: input.activityId,
         activityTitle: activity.title,
@@ -307,10 +325,11 @@ export class GamesService {
   }
 
   /** The same answer for the games of other people. */
-  private async own(code: string, user: string): Promise<void> {
+  private async own(code: string, user: string): Promise<Game> {
     const game = await this.find(code);
     if (game.status.organizer !== user) {
       throw new NotFoundException('Game not found');
     }
+    return game;
   }
 }

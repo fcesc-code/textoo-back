@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsInt,
   IsISO8601,
   IsMongoId,
@@ -49,6 +50,12 @@ export class GameInput {
   @IsMongoId()
   classId?: string;
 
+  /** Only those of a class can count for its mark. */
+  @ApiProperty()
+  @IsOptional()
+  @IsBoolean()
+  gradable?: boolean;
+
   /** Other people who are invited. Everybody can come in with the code. */
   @ApiProperty({ type: [String] })
   @IsOptional()
@@ -57,6 +64,12 @@ export class GameInput {
   @ArrayUnique()
   @IsMongoId({ each: true })
   players?: string[];
+}
+
+export class GradableInput {
+  @ApiProperty()
+  @IsBoolean()
+  gradable: boolean;
 }
 
 /** The game says which activity it is. */

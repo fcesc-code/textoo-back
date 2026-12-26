@@ -3,6 +3,7 @@ import {
   AbstractActivityConstructor,
   ActivityType,
   Font,
+  Level,
   Score,
   Timestamps,
   Visibility,
@@ -39,6 +40,20 @@ export abstract class ActivityDto {
 
   @ApiProperty({ enum: Visibility })
   readonly visibility?: Visibility;
+
+  @ApiProperty({ enum: Level })
+  readonly level?: Level;
+
+  @ApiProperty()
+  readonly variety?: string;
+
+  /** How many times it has been finished. */
+  @ApiProperty()
+  plays?: number;
+
+  /** The last time that somebody played it or gave it to a class. */
+  @ApiProperty()
+  lastUse?: Date;
 
   constructor({
     type,

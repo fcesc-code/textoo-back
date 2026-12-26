@@ -1,8 +1,11 @@
 import {
   Controller,
+  Delete,
   Get,
+  HttpCode,
   NotFoundException,
   Param,
+  Put,
   Req,
   Res,
   HttpStatus,
@@ -16,7 +19,9 @@ import { ApiBearerAuth } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
 import { OptionalSessionGuard } from '../../auth/guards/optional-session.guard';
 import { withoutSolutions } from '../services/without-solutions';
-import { AuthorsService } from '../services/authors.service';
+import { DetailsService } from '../services/details.service';
+import { ActivityAuthorGuard } from '../guards/activity-author.guard';
+import { UsersRepository } from '../../users/repositories/users.repository';
 import { AccessService } from '../services/access.service';
 import { SolutionsService } from '../services/solutions.service';
 import type { Response } from 'express';
@@ -28,13 +33,19 @@ export class SharedActivitiesController {
     private activityDB: SharedActivitiesRepository,
     private access: AccessService,
     private solutions: SolutionsService,
-    private authors: AuthorsService,
+    private details: DetailsService,
+    private users: UsersRepository,
   ) {}
 
   @Get('/all')
-  async getAll(@Res() res: Response): Promise<Response> {
-    const data = await this.authors.addNames(
+  @UseGuards(OptionalSessionGuard)
+  async getAll(
+    @Req() { user }: SessionRequest,
+    @Res() res: Response,
+  ): Promise<Response> {
+    const data = await this.details.add(
       await this.activityDB.findPlayable(),
+      user ? String(user._id) : null,
     );
     return res.status(HttpStatus.OK).json(data);
   }
@@ -50,7 +61,11 @@ export class SharedActivitiesController {
     const data = await this.activityDB.findById(activityId);
     if (!data) throw new NotFoundException('Activity not found');
     await this.access.check(data, user ? String(user._id) : null);
-    return res.status(HttpStatus.OK).json(withoutSolutions(data));
+    const [activity] = await this.details.add(
+      [withoutSolutions(data)],
+      user ? String(user._id) : null,
+    );
+    return res.status(HttpStatus.OK).json(activity);
   }
 
   @Get('/byType/:type')
@@ -86,7 +101,8 @@ export class SharedActivitiesController {
         message: `No activities found for this user`,
       });
     }
-    return res.status(HttpStatus.OK).json(data);
+    const activities = await this.details.add(data, String(user._id));
+    return res.status(HttpStatus.OK).json(activities);
   }
 
   @Get('/byKeyword/:keyword')
@@ -150,5 +166,42 @@ export class SharedActivitiesController {
     await this.access.check(activity, id);
     await this.solutions.check(activity, id);
     return activity;
+  }
+
+  /** Takes it out of the archive. */
+  @Put('/:activityId/publish')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiBearerAuth('access_token')
+  @UseGuards(AuthGuard('jwt'), ActivityAuthorGuard)
+  async publish(
+    @Param('activityId', ValidActivityIdPipe) activityId: string,
+  ): Promise<void> {
+    await this.activityDB.publishAgain(activityId);
+  }
+
+  @Put('/:activityId/favourite')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiBearerAuth('access_token')
+  @UseGuards(AuthGuard('jwt'))
+  async addFavourite(
+    @Req() { user }: SessionRequest,
+    @Param('activityId', ValidActivityIdPipe) activityId: string,
+  ): Promise<void> {
+    const activity = await this.activityDB.findById(activityId);
+    if (!activity) throw new NotFoundException('Activity not found');
+    const id = String(user._id);
+    await this.access.check(activity, id);
+    await this.users.setFavourite(id, activityId, true);
+  }
+
+  @Delete('/:activityId/favourite')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiBearerAuth('access_token')
+  @UseGuards(AuthGuard('jwt'))
+  async removeFavourite(
+    @Req() { user }: SessionRequest,
+    @Param('activityId', ValidActivityIdPipe) activityId: string,
+  ): Promise<void> {
+    await this.users.setFavourite(String(user._id), activityId, false);
   }
 }

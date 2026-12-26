@@ -40,6 +40,12 @@ export enum Visibility {
   CLASSES = 'classes',
 }
 
+/** For whom the author says that it is. */
+export enum Level {
+  SECONDARY = 'secondary',
+  UNIVERSITY = 'university',
+}
+
 export enum ActivityType {
   SELECT_TEXT = 'select_text',
   FILL_GAPS = 'fill_gaps',

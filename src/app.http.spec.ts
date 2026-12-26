@@ -116,6 +116,7 @@ describe('API', () => {
     ['PUT', `/classes/${UNKNOWN}`],
     ['DELETE', `/classes/${UNKNOWN}`],
     ['GET', `/classes/${UNKNOWN}/results`],
+    ['GET', `/classes/${UNKNOWN}/report`],
     ['GET', `/classes/${UNKNOWN}/results/${UNKNOWN}`],
     ['PUT', `/classes/${UNKNOWN}/activities`],
     ['DELETE', `/classes/${UNKNOWN}/members/me`],
@@ -573,6 +574,7 @@ describe('API', () => {
     expect(english.totals.played).toBe(1);
     expect(english.languages).toEqual(['ca', 'en']);
     expect((await of('?language=ca')).totals).toEqual(mine.totals);
+    expect((await of('?language=ca&language=en')).totals.played).toBe(3);
     expect((await of('?language=es')).activities).toEqual([]);
     expect((await call('GET', '/results/me?language=xx')).status).toBe(400);
     await call('DELETE', `${ACTIVITIES}/${body.activity._id}`);
@@ -843,6 +845,137 @@ describe('API', () => {
     await as(teacher, 'DELETE', `${ACTIVITIES}/${activity._id}`);
   });
 
+  it('should say how much an activity is used, and archive it', async () => {
+    const author = token;
+    const as = (who: string, method: string, path: string, body?: any) => {
+      token = who;
+      return call(method, path, body);
+    };
+    const sent = { ...BEST_OPTION, level: 'secondary', variety: 'ca-balearic' };
+    for (const wrong of [
+      { level: 'primary' },
+      { variety: 'ca-other' },
+      { variety: 'es-canary' },
+    ]) {
+      const { status } = await call('POST', ACTIVITIES, { ...sent, ...wrong });
+      expect(status).toBe(400);
+    }
+    const { _id } = (await call('POST', ACTIVITIES, sent)).body.activity;
+    const path = `/activities/${_id}`;
+    const listed = async (who: string, list = 'all') =>
+      (await as(who, 'GET', `/activities/${list}`)).body.find(
+        (activity: any) => activity._id === _id,
+      );
+    const mine = `byUser/${userId}`;
+    expect(await listed('')).toMatchObject({
+      level: 'secondary',
+      variety: 'ca-balearic',
+      plays: 0,
+      favourites: 0,
+      favourite: false,
+      archived: false,
+    });
+    const play = () =>
+      as(otherToken, 'POST', '/results', {
+        activityId: _id,
+        seconds: 1,
+        choices: [{ question: '1', option: 1 }],
+      });
+    await play();
+    await play();
+    expect((await as('', 'PUT', `${path}/favourite`)).status).toBe(401);
+    for (const who of [otherToken, otherToken, author]) {
+      expect((await as(who, 'PUT', `${path}/favourite`)).status).toBe(204);
+    }
+    // The profile can have been open since before.
+    await as(otherToken, 'PUT', `/users/${otherId}`, { likedActivities: [] });
+    expect(await listed('')).toMatchObject({ plays: 2, favourites: 2 });
+    expect((await as(author, 'DELETE', `${path}/favourite`)).status).toBe(204);
+    expect(await listed(author)).toMatchObject({
+      favourites: 1,
+      favourite: false,
+    });
+    expect((await as(otherToken, 'GET', path)).body).toMatchObject({
+      plays: 2,
+      favourite: true,
+    });
+
+    // As one of before, without the number.
+    const { db } = app.get(getConnectionToken());
+    const change = (update: object) =>
+      db.collection('activities').updateOne({ level: 'secondary' }, update);
+    await change({ $unset: { plays: 1, lastUse: 1 } });
+    expect(await listed('')).toMatchObject({ plays: 2, archived: false });
+    await play();
+    expect(await listed('')).toMatchObject({ plays: 3 });
+
+    const old = new Date(Date.now() - 401 * 24 * 60 * 60 * 1000);
+    await change({ $set: { lastUse: old } });
+    expect(await listed('')).toBeUndefined();
+    expect(await listed(otherToken, mine)).toBeUndefined();
+    expect((await as(otherToken, 'GET', path)).status).toBe(404);
+    expect(await listed(author, mine)).toMatchObject({ archived: true });
+    expect((await as(otherToken, 'PUT', `${path}/publish`)).status).toBe(403);
+    expect((await as(author, 'PUT', `${path}/publish`)).status).toBe(204);
+    expect(await listed('')).toMatchObject({ archived: false });
+    await as(author, 'DELETE', `${ACTIVITIES}/${_id}`);
+  });
+
+  it('should keep the dates of a class and what counts', async () => {
+    const teacher = token;
+    const as = (who: string, method: string, path: string, body?: any) => {
+      token = who;
+      return call(method, path, body);
+    };
+    const settings = {
+      name: '1r B',
+      subject: 'Català',
+      course: '2026-2027',
+      country: 'ES',
+    };
+    for (const wrong of [
+      { course: '2026-2028' },
+      { course: '2026' },
+      { country: 'Spain' },
+    ]) {
+      const { status } = await call('POST', '/classes', {
+        ...settings,
+        ...wrong,
+      });
+      expect(status).toBe(400);
+    }
+    const { _id, code } = (await call('POST', '/classes', settings)).body;
+    const path = `/classes/${_id}`;
+    const ids: string[] = [];
+    for (let n = 0; n < 2; n++) {
+      ids.push((await call('POST', ACTIVITIES, BEST_OPTION)).body.activity._id);
+    }
+    const set = (activities: string[], gradable?: string[]) =>
+      as(teacher, 'PUT', `${path}/activities`, { activities, gradable });
+    expect((await set([ids[0]], [ids[1]])).status).toBe(400);
+    expect((await set([ids[0]], [ids[0]])).status).toBe(204);
+    // Without saying it, those of before stay as they were.
+    expect((await set(ids)).status).toBe(204);
+    await as(otherToken, 'POST', '/classes/join', { code });
+    const seen = (await as(otherToken, 'GET', path)).body;
+    expect(seen).toMatchObject({ ...settings });
+    expect(seen.activities).toMatchObject([
+      { gradable: true },
+      { gradable: false },
+    ]);
+    const results = (await as(teacher, 'GET', `${path}/results`)).body;
+    expect(results.activities[0].assigned).toMatch(/^20/);
+    expect(results.activities[0].lastPlayed).toBeNull();
+    expect(results.students[0].joined).toMatch(/^20/);
+    // Changing the name does not empty the rest.
+    await as(teacher, 'PUT', path, { name: '1r C' });
+    expect((await as(teacher, 'GET', '/classes')).body.teaching).toMatchObject([
+      { ...settings, name: '1r C' },
+    ]);
+    await as(teacher, 'DELETE', path);
+    for (const id of ids) await call('DELETE', `${ACTIVITIES}/${id}`);
+  });
+
   it('should delete an account and keep the activities without an author', async () => {
     const mine = token;
     const LEAVER = { ...USER, alias: 'leaver', email: 'leaver@example.test' };
@@ -887,7 +1020,8 @@ describe('API', () => {
     const { author, ...rest } = theirs;
     const { body } = await call('GET', `${path}/solutions`);
     expect(author).toBe(leaverId);
-    expect(body).toEqual(rest);
+    // It was played before the account was deleted.
+    expect(body).toEqual({ ...rest, plays: 1, lastUse: body.lastUse });
     const own = `${ACTIVITIES}/${theirs._id}`;
     expect((await call('PUT', own, { title: 'x' })).status).toBe(403);
     expect((await call('DELETE', own)).status).toBe(403);
