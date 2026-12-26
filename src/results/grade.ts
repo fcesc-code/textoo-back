@@ -1,0 +1,82 @@
+import { ActivityType } from '../activities/dtos/activity.interfaces';
+import { ResultInput } from './dtos/result-input.dto';
+import { AnswerDetail, Grade } from './results.interfaces';
+
+type Place = { start: number; end: number };
+const touch = (a: Place, b: Place) => a.start <= b.end && a.end >= b.start;
+const MAX_GIVEN = 200;
+
+const count = (details: AnswerDetail[], value: string) =>
+  details.filter((detail) => detail.value === value).length;
+
+function gradeOptions(questions: any[], choices: ResultInput['choices']) {
+  const chosen = new Map(choices.map((c) => [c.question, c.option]));
+  const details = questions.map(({ id, options }): AnswerDetail => {
+    const option = options[chosen.get(id) ?? -1];
+    if (!option) return { question: id, value: 'unanswered' };
+    return option.correct
+      ? { question: id, value: 'correct' }
+      : {
+          question: id,
+          value: 'incorrect',
+          given: String(option.text).slice(0, MAX_GIVEN),
+        };
+  });
+  return {
+    correct: count(details, 'correct'),
+    incorrect: count(details, 'incorrect'),
+    unanswered: count(details, 'unanswered'),
+    details,
+  };
+}
+
+/** The same rules as in the page of the game. */
+function gradeSelections(
+  text: string,
+  fragments: any[],
+  selections: ResultInput['selections'],
+): Grade {
+  const unique = [
+    ...new Map(selections.map((s) => [`${s.start}-${s.end}`, s])).values(),
+  ];
+  const isFragment = (s: Place) =>
+    fragments.some((f) => f.start === s.start && f.end === s.end);
+  const wrong = unique.filter((selection) => !isFragment(selection));
+  const details = fragments.map((fragment): AnswerDetail => {
+    const question = String(fragment.index);
+    const { start, end } = fragment;
+    if (unique.some((s) => s.start === start && s.end === end)) {
+      return { question, value: 'correct' };
+    }
+    const near = wrong.find((selection) => touch(selection, fragment));
+    if (!near) return { question, value: 'unanswered' };
+    return {
+      question,
+      value: 'incorrect',
+      given: text.slice(near.start, near.end + 1).slice(0, MAX_GIVEN),
+    };
+  });
+  return {
+    correct: count(details, 'correct'),
+    // Also those that are out of the fragments.
+    incorrect: wrong.length,
+    unanswered: count(details, 'unanswered'),
+    details,
+  };
+}
+
+/** Null when this type of activity cannot be played yet. */
+export function grade(activity: any, input: ResultInput): Grade | null {
+  switch (activity.type) {
+    case ActivityType.BEST_OPTION:
+      return gradeOptions(activity.questions ?? [], input.choices ?? []);
+    case ActivityType.SELECT_TEXT:
+      return gradeSelections(
+        activity.text,
+        activity.positions ?? [],
+        input.selections ?? [],
+      );
+    default:
+      return null;
+  }
+}

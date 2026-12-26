@@ -13,6 +13,7 @@ import { SharedActivitiesRepository } from '../activities/repositories/shared.ac
 import { AuthService } from '../auth/services/auth.service';
 import { GroupsRepository } from '../groups/repositories/groups.repository';
 import { RecordsRepository } from '../records/repositories/records.repository';
+import { ResultsRepository } from '../results/results.repository';
 import { UsersRepository } from '../users/repositories/users.repository';
 import { DeleteAccountDto } from './delete-account.dto';
 
@@ -23,6 +24,7 @@ export class AccountController {
     private activitiesDB: SharedActivitiesRepository,
     private groupsDB: GroupsRepository,
     private recordsDB: RecordsRepository,
+    private resultsDB: ResultsRepository,
     private usersDB: UsersRepository,
   ) {}
 
@@ -40,6 +42,7 @@ export class AccountController {
     await this.activitiesDB.removeAuthor(userId);
     await this.groupsDB.removeUser(userId);
     await this.recordsDB.delete(userId);
+    await this.resultsDB.deleteByUser(userId);
     // The last one: if something fails before, it can be tried again.
     await this.usersDB.delete(userId);
     return { message: 'Account Successfully Deleted' };
