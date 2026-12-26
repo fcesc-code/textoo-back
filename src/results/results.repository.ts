@@ -48,6 +48,21 @@ export class ResultsRepository {
     });
   }
 
+  async findByGame(gameCode: string): Promise<Result[]> {
+    return this.ResultModel.find({ gameCode: { $eq: gameCode } })
+      .select('-details')
+      .lean<Result[]>()
+      .exec();
+  }
+
+  /** They stay in the progress of each player, but not in the game. */
+  async removeFromGame(gameCode: string): Promise<void> {
+    await this.ResultModel.updateMany(
+      { gameCode: { $eq: gameCode } },
+      { $unset: { gameCode: 1 } },
+    ).exec();
+  }
+
   async deleteByUser(user: string): Promise<void> {
     await this.ResultModel.deleteMany({ user }).exec();
   }

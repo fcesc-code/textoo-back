@@ -1,0 +1,398 @@
+import { INestApplication } from '@nestjs/common';
+import { getConnectionToken } from '@nestjs/mongoose';
+import { Test } from '@nestjs/testing';
+import { MongoMemoryServer } from 'mongodb-memory-server-core';
+import { AppModule } from '../app.module';
+import { GameStore } from './game-store';
+import { Game } from './game.interfaces';
+import { SILENT_AFTER } from './players.repository';
+
+class GamesInMemory extends GameStore {
+  games = new Map<string, Game>();
+  changes = 0;
+  closings = 0;
+
+  async create(code: string, game: Game) {
+    if (this.games.has(code)) return false;
+    this.games.set(code, structuredClone(game));
+    return true;
+  }
+  async get(code: string) {
+    return structuredClone(this.games.get(code) ?? null);
+  }
+  async findByOrganizer(user: string) {
+    return [...this.games]
+      .filter(([, { status }]) => status.organizer === user)
+      .map(([id, game]) => ({ ...game, id }));
+  }
+  async replace(code: string, game: Game) {
+    this.games.set(code, structuredClone(game));
+  }
+  async setPlayers(code: string, players: Game['players']) {
+    this.changes++;
+    // As the real one, it takes a while.
+    await new Promise((done) => setTimeout(done, 20));
+    if (this.games.has(code)) this.games.get(code).players = players;
+  }
+  async close(code: string, groupScores: Game['groupScores']) {
+    this.closings++;
+    const game = this.games.get(code);
+    game.status.closed = true;
+    game.groupScores = groupScores;
+  }
+  async delete(code: string) {
+    this.games.delete(code);
+  }
+}
+
+describe('Games of the API', () => {
+  let app: INestApplication;
+  let mongo: MongoMemoryServer;
+  let url: string;
+  let activityId: string;
+  const store = new GamesInMemory();
+  const people: Record<string, { id: string; token: string }> = {};
+
+  const as = async (who: string, method: string, path: string, body?: any) => {
+    const response = await fetch(url + path, {
+      method,
+      headers: {
+        'content-type': 'application/json',
+        ...(who ? { authorization: `Bearer ${people[who].token}` } : {}),
+      },
+      body: body && JSON.stringify(body),
+    });
+    const text = await response.text();
+    return { status: response.status, body: text ? JSON.parse(text) : null };
+  };
+  const inSeconds = (seconds: number) =>
+    new Date(Date.now() + seconds * 1000).toISOString();
+  const input = (changes = {}) => ({
+    title: 'A game for all',
+    activityId,
+    start: inSeconds(60),
+    maxTime: 300,
+    players: [people.biel.id],
+    ...changes,
+  });
+  const create = async (changes = {}): Promise<string> =>
+    (await as('anna', 'POST', '/games', input(changes))).body.code;
+  const game = (code: string) => store.games.get(code);
+  /** Moves the game in time. */
+  const startAt = (code: string, seconds: number) =>
+    (game(code).status.start = inSeconds(seconds));
+  const answer = (who: string, code: string, option: number, more = {}) =>
+    as(who, 'POST', `/games/${code}/answer`, {
+      seconds: 5,
+      choices: [{ question: '1', option }],
+      ...more,
+    });
+  const join = (who: string, code: string) =>
+    as(who, 'POST', `/games/${code}/join`);
+  const online = (code: string) =>
+    game(code)
+      .players.filter((player) => player.online)
+      .map((player) => player.userAlias.split('_')[0]);
+  const until = async (ready: () => boolean) => {
+    for (let left = 50; left && !ready(); left--) {
+      await new Promise((done) => setTimeout(done, 50));
+    }
+  };
+  const model = (connection: string, name: string) =>
+    app.get(getConnectionToken(connection)).models[name];
+
+  beforeAll(async () => {
+    mongo = await MongoMemoryServer.create();
+    process.env.MONGODB_URI = mongo.getUri('test');
+    const module = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(GameStore)
+      .useValue(store)
+      .compile();
+    app = module.createNestApplication();
+    await app.listen(0, '127.0.0.1');
+    url = await app.getUrl();
+    for (const name of ['activities', 'groups', 'users', 'records']) {
+      const { models } = app.get(getConnectionToken(name));
+      await Promise.all(Object.values<any>(models).map((m) => m.init()));
+    }
+    for (const name of ['anna', 'biel', 'carla']) {
+      const person = {
+        alias: `${name}_1`,
+        avatar: '',
+        activeGroups: [],
+        roles: ['student'],
+        likedActivities: [],
+        preferences: { language: 'ca' },
+        email: `${name}@example.test`,
+        password: 'a password',
+      };
+      const { body } = await as('', 'POST', '/users', person);
+      const session = await as('', 'POST', '/auth', person);
+      people[name] = { id: body.user._id, token: session.body.accessToken };
+    }
+    const created = await as(
+      'anna',
+      'POST',
+      '/activities/best-option-activities',
+      {
+        title: 'Cats',
+        language: 'ca',
+        text: '<p>One two three</p>',
+        keywords: ['cats'],
+        scores: { scorePerQuestion: 5, timeToComplete: 0 },
+        questions: [
+          {
+            id: '1',
+            position: 6,
+            options: [
+              { text: 'a', correct: true, index: 1 },
+              { text: 'b', correct: false, index: 2 },
+            ],
+          },
+        ],
+      },
+    );
+    activityId = created.body.activity._id;
+  }, 60_000);
+
+  afterAll(async () => {
+    await app?.close();
+    await mongo?.stop();
+  });
+
+  it.each([
+    ['GET', '/games'],
+    ['POST', '/games'],
+    ['PUT', '/games/ABC234'],
+    ['DELETE', '/games/ABC234'],
+    ['POST', '/games/ABC234/join'],
+    ['POST', '/games/ABC234/here'],
+    ['POST', '/games/ABC234/leave'],
+    ['POST', '/games/ABC234/answer'],
+    ['POST', '/games/ABC234/close'],
+  ])('should ask for a session in %s %s', async (method, path) => {
+    expect((await as('', method, path)).status).toBe(401);
+  });
+
+  it('should create a game with the data of the server', async () => {
+    const code = await create({
+      status: { organizer: people.biel.id, closed: true },
+      info: { activityTitle: 'Other' },
+      groupScores: { participants: 9 },
+    });
+    expect(code).toMatch(/^[A-HJKMNP-Z2-9]{6}$/);
+    expect(game(code)).toMatchObject({
+      title: 'A game for all',
+      info: { activityId, activityTitle: 'Cats', type: 'best_option' },
+      status: { organizer: people.anna.id, closed: false, maxTime: 300 },
+      players: [{ userId: people.biel.id, userAlias: 'biel_1', online: false }],
+      groupScores: { participants: 0, leaderboard: [] },
+    });
+    const mine = await as('anna', 'GET', '/games');
+    expect(mine.body.map(({ id }) => id)).toContain(code);
+    expect((await as('biel', 'GET', '/games')).body).toEqual([]);
+  });
+
+  it.each([
+    [{ title: 'Short' }, 400],
+    [{ start: 'tomorrow' }, 400],
+    [{ start: '2030-01-01T10:00' }, 400],
+    [{ start: '2020-01-01T10:00:00Z' }, 400],
+    [{ maxTime: -1 }, 400],
+    [{ maxTime: 1.5 }, 400],
+    [{ players: ['somebody'] }, 400],
+    [{ players: { $ne: 1 } }, 400],
+    [{ activityId: { $ne: 1 } }, 400],
+    [{ activityId: 'a'.repeat(24) }, 404],
+  ])('should not create a game with %j', async (changes, status) => {
+    const before = store.games.size;
+    const { status: found } = await as(
+      'anna',
+      'POST',
+      '/games',
+      input(changes),
+    );
+    expect(found).toBe(status);
+    expect(store.games.size).toBe(before);
+  });
+
+  it('should let only the organizer change or delete a game', async () => {
+    const code = await create();
+    const change = (who: string) =>
+      as(who, 'PUT', `/games/${code}`, input({ title: 'Another title' }));
+    expect((await change('biel')).status).toBe(404);
+    expect((await as('biel', 'DELETE', `/games/${code}`)).status).toBe(404);
+    expect(game(code).title).toBe('A game for all');
+    expect((await change('anna')).status).toBe(204);
+    expect(game(code).title).toBe('Another title');
+    expect((await as('anna', 'DELETE', `/games/${code}`)).status).toBe(204);
+    expect(game(code)).toBeUndefined();
+  });
+
+  it.each(['ZZZZZZ', 'abc', 'a%2Fb', '..%2Fusers', 'ABC234%2Fx%2Fy'])(
+    'should not find the game %s',
+    async (code) => {
+      for (const action of ['join', 'close']) {
+        const path = `/games/${code}/${action}`;
+        expect((await as('anna', 'POST', path)).status).toBe(404);
+      }
+    },
+  );
+
+  it('should connect who asks for it, whatever the request says', async () => {
+    const code = await create();
+    const path = `/games/${code}`;
+    const { body } = await as('carla', 'POST', `${path}/join`, {
+      userId: people.biel.id,
+      alias: 'Other',
+    });
+    expect(body.answered).toBe(false);
+    expect(Math.abs(body.now - Date.now())).toBeLessThan(5_000);
+    expect(online(code)).toEqual(['carla']);
+    await as('biel', 'POST', `${path}/leave`, { userId: people.carla.id });
+    expect(online(code)).toEqual(['carla']);
+    await as('carla', 'POST', `${path}/leave`);
+    expect(online(code)).toEqual([]);
+    // Coming back
+    await as('carla', 'POST', `${path}/here`);
+    expect(online(code)).toEqual(['carla']);
+  });
+
+  it('should connect all those who arrive at the same time', async () => {
+    const code = await create();
+    const before = store.changes;
+    const arrivals = [1, 2, 3, 4].flatMap(() => Object.keys(people));
+    await Promise.all(arrivals.map((who) => join(who, code)));
+    await until(() => online(code).length === 3);
+    // One tells it for all of them.
+    expect(store.changes - before).toBeLessThan(arrivals.length / 2);
+    expect(online(code).sort()).toEqual(['anna', 'biel', 'carla']);
+  });
+
+  it('should tell the others only what changes', async () => {
+    const code = await create();
+    await join('anna', code);
+    const before = store.changes;
+    await as('anna', 'POST', `/games/${code}/here`);
+    await as('anna', 'POST', `/games/${code}/here`);
+    expect(store.changes).toBe(before);
+  });
+
+  it('should disconnect who gives no signs of life', async () => {
+    const code = await create();
+    await join('anna', code);
+    await join('biel', code);
+    await model('groups', 'players').updateOne(
+      { game: code, user: people.biel.id },
+      { $set: { seen: new Date(Date.now() - SILENT_AFTER - 1000) } },
+    );
+    await as('anna', 'POST', `/games/${code}/here`);
+    expect(online(code)).toEqual(['anna']);
+  });
+
+  it('should mark the answers itself, only while playing', async () => {
+    const code = await create();
+    await join('biel', code);
+    expect((await answer('biel', code, 0)).status).toBe(409);
+    startAt(code, -10);
+    expect((await answer('carla', code, 0)).status).toBe(403);
+    const first = await answer('biel', code, 1, {
+      seconds: 80_000,
+      points: 999,
+      correct: 9,
+      activityId: 'a'.repeat(24),
+      game: false,
+    });
+    expect(first.body).toEqual({ points: 0, maxPoints: 5, repeated: false });
+    // It can not be changed.
+    const second = await answer('biel', code, 0);
+    expect(second.body).toEqual({ points: 0, maxPoints: 5, repeated: true });
+    expect((await join('biel', code)).body.answered).toBe(true);
+    const saved = await model('records', 'results').find({ gameCode: code });
+    expect(saved).toMatchObject([
+      { user: people.biel.id, activity: activityId, game: true, points: 0 },
+    ]);
+    expect(saved[0].seconds).toBeLessThan(15);
+    // Nobody can see it until the end.
+    expect(game(code).groupScores.leaderboard).toEqual([]);
+    startAt(code, -400);
+    await join('carla', code);
+    expect((await answer('carla', code, 0)).status).toBe(403);
+  });
+
+  it('should keep one answer when it is sent twice at once', async () => {
+    const code = await create();
+    await join('biel', code);
+    startAt(code, -10);
+    const both = await Promise.all([0, 1].map((o) => answer('biel', code, o)));
+    expect(both.map(({ body }) => body.repeated).sort()).toEqual([false, true]);
+    expect(both[0].body.points).toBe(both[1].body.points);
+  });
+
+  it('should close a game when its time is over, and not before', async () => {
+    const code = await create();
+    await Promise.all(['anna', 'biel', 'carla'].map((who) => join(who, code)));
+    const close = async () =>
+      (await as('carla', 'POST', `/games/${code}/close`)).body.closed;
+    expect(await close()).toBe(false);
+    startAt(code, -10);
+    await answer('anna', code, 1);
+    await answer('biel', code, 0);
+    expect(await close()).toBe(false);
+    // Carla has not answered and may still do it.
+    startAt(code, -301);
+    expect(await close()).toBe(false);
+    startAt(code, -311);
+    const before = store.closings;
+    await Promise.all([close(), close(), close(), close()]);
+    expect(await close()).toBe(true);
+    expect(store.closings - before).toBe(1);
+    expect(game(code).status.closed).toBe(true);
+    expect(game(code).groupScores).toMatchObject({
+      participants: 3,
+      average: { correct: 50, incorrect: 50 },
+      leaderboard: [
+        { userAlias: 'biel_1', points: 5 },
+        { userAlias: 'anna_1', points: 0 },
+      ],
+    });
+    expect((await answer('carla', code, 0)).status).toBe(409);
+  });
+
+  it('should close at once when all have answered after the time', async () => {
+    const code = await create();
+    await join('anna', code);
+    startAt(code, -301);
+    expect((await answer('anna', code, 0)).status).toBe(200);
+    expect(game(code).status.closed).toBe(true);
+  });
+
+  it('should close a game without a limit when nobody is left', async () => {
+    const code = await create({ maxTime: 0 });
+    await join('anna', code);
+    await join('biel', code);
+    startAt(code, -10);
+    await answer('anna', code, 0);
+    expect(game(code).status.closed).toBe(false);
+    await as('biel', 'POST', `/games/${code}/leave`);
+    expect(game(code).status.closed).toBe(true);
+  });
+
+  it('should start again when it is edited, and keep the progress', async () => {
+    const code = await create();
+    await join('biel', code);
+    startAt(code, -10);
+    await answer('biel', code, 0);
+    const results = model('records', 'results');
+    const total = await results.countDocuments({ user: people.biel.id });
+    await as('anna', 'PUT', `/games/${code}`, input());
+    expect((await join('biel', code)).body.answered).toBe(false);
+    startAt(code, -10);
+    expect((await answer('biel', code, 0)).body.repeated).toBe(false);
+    await as('anna', 'DELETE', `/games/${code}`);
+    expect(await results.countDocuments({ gameCode: code })).toBe(0);
+    expect(await results.countDocuments({ user: people.biel.id })).toBe(
+      total + 1,
+    );
+  });
+});

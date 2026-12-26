@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Get,
@@ -18,8 +17,8 @@ import { isMongoId } from 'class-validator';
 import { Period, since, weeksOf } from './dtos/period.dto';
 import { Result } from './results.interfaces';
 import { ResultInput } from './dtos/result-input.dto';
-import { grade } from './grade';
 import { ResultsRepository } from './results.repository';
+import { ResultsService } from './results.service';
 import {
   byActivity,
   byQuestion,
@@ -36,6 +35,7 @@ import {
 @UseGuards(AuthGuard('jwt'))
 export class ResultsController {
   constructor(
+    private results: ResultsService,
     private resultsDB: ResultsRepository,
     private activitiesDB: SharedActivitiesRepository,
     private attempts: AttemptsService,
@@ -45,30 +45,8 @@ export class ResultsController {
   async create(@Req() { user }, @Body() input: ResultInput) {
     const id = String(user._id);
     await this.attempts.add([{ of: ['result', id], max: 300, minutes: 60 }]);
-    const document = await this.activitiesDB.findById(input.activityId);
-    if (!document) throw new NotFoundException('Activity not found');
-    const activity = JSON.parse(JSON.stringify(document));
-    const answers = grade(activity, input);
-    if (!answers) {
-      throw new BadRequestException('This activity cannot be played');
-    }
-    const perQuestion = activity.scores?.scorePerQuestion || 1;
-    const { correct, incorrect, unanswered } = answers;
-    const points = perQuestion * correct;
-    const maxPoints = perQuestion * answers.details.length;
-    await this.resultsDB.create({
-      ...answers,
-      user: id,
-      activity: input.activityId,
-      type: activity.type,
-      language: activity.language,
-      title: activity.title,
-      played: new Date(),
-      seconds: input.seconds,
-      game: !!input.game,
-      points,
-      maxPoints,
-    });
+    const { correct, incorrect, unanswered, points, maxPoints } =
+      await this.results.save(id, input);
     return { correct, incorrect, unanswered, points, maxPoints };
   }
 

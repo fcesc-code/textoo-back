@@ -1,0 +1,241 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { SharedActivitiesRepository } from '../activities/repositories/shared.activities.repository';
+import { newCode } from '../classes/code';
+import { ResultsRepository } from '../results/results.repository';
+import { ResultsService } from '../results/results.service';
+import { UserDto } from '../users/dtos/users.dtos';
+import {
+  PublicUser,
+  UsersRepository,
+} from '../users/repositories/users.repository';
+import { GameAnswerInput, GameInput, MAX_PLAYERS } from './dtos/game.dto';
+import {
+  acceptsAnswers,
+  canClose,
+  forgetAt,
+  hasStarted,
+  isOver,
+  scoresOf,
+  toPlayer,
+} from './game-state';
+import { GameStore } from './game-store';
+import { Game } from './game.interfaces';
+import { PlayersRepository } from './players.repository';
+import { TurnsService } from './turns.service';
+
+const ATTEMPTS = 5;
+/** The clock of who creates the game can be late. */
+const LATE = 60_000;
+const DUPLICATE_KEY = 11000;
+/** The first games have the long id that Firestore gives. */
+const CODE = /^([A-HJKMNP-Z2-9]{6}|[A-Za-z0-9]{20})$/;
+
+@Injectable()
+export class GamesService {
+  constructor(
+    private store: GameStore,
+    private players: PlayersRepository,
+    private turns: TurnsService,
+    private results: ResultsService,
+    private resultsDB: ResultsRepository,
+    private activitiesDB: SharedActivitiesRepository,
+    private usersDB: UsersRepository,
+  ) {}
+
+  async list(user: string) {
+    return this.store.findByOrganizer(user);
+  }
+
+  async create(user: string, input: GameInput): Promise<string> {
+    const { game, invited } = await this.build(user, input);
+    for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+      const code = newCode();
+      if (!(await this.store.create(code, game))) continue;
+      await this.invite(code, game, invited);
+      return code;
+    }
+    throw new Error('There is no free code for the game');
+  }
+
+  /** The game starts again, without the answers that it had. */
+  async update(code: string, user: string, input: GameInput): Promise<void> {
+    await this.own(code, user);
+    const { game, invited } = await this.build(user, input);
+    await this.forget(code);
+    await this.store.replace(code, game);
+    await this.invite(code, game, invited);
+  }
+
+  async delete(code: string, user: string): Promise<void> {
+    await this.own(code, user);
+    await this.store.delete(code);
+    await this.forget(code);
+  }
+
+  /** Also those who have the code but were not invited. */
+  async join(code: string, user: UserDto): Promise<{ answered: boolean }> {
+    const game = await this.find(code);
+    const id = String(user._id);
+    const marks = await this.resultsDB.findByGame(code);
+    const answered = marks.some((mark) => mark.user === id);
+    if (isOver(game)) return { answered };
+    const players = await this.players.findByGame(code);
+    const known = players.some((player) => player.user === id);
+    if (!known && players.length >= MAX_PLAYERS) {
+      throw new ConflictException('This game is full');
+    }
+    await this.players.add(code, user, forgetAt(game));
+    await this.showPlayers(code);
+    return { answered };
+  }
+
+  /** Tells that the player goes on there, and finds out who does not. */
+  async here(code: string, user: UserDto): Promise<void> {
+    this.check(code);
+    if (!(await this.players.giveSignOfLife(code, String(user._id)))) {
+      await this.join(code, user);
+    }
+    if (await this.players.disconnectSilent(code)) await this.goOn(code);
+  }
+
+  async leave(code: string, user: string): Promise<void> {
+    this.check(code);
+    if (await this.players.leave(code, user)) await this.goOn(code);
+  }
+
+  /** Only the first answer counts. */
+  async answer(code: string, user: string, input: GameAnswerInput) {
+    const game = await this.find(code);
+    if (!(await this.players.has(code, user))) {
+      throw new ForbiddenException('Join the game before');
+    }
+    if (!acceptsAnswers(game)) {
+      throw new ConflictException('This game does not accept answers');
+    }
+    const { activityId } = game.info;
+    const played = Date.now() - new Date(game.status.start).getTime();
+    const seconds = Math.min(input.seconds, Math.ceil(played / 1000));
+    try {
+      const { points, maxPoints } = await this.results.save(
+        user,
+        { ...input, seconds, activityId, game: true },
+        code,
+      );
+      await this.closeIfDone(code);
+      return { points, maxPoints, repeated: false };
+    } catch (error: any) {
+      if (error?.code !== DUPLICATE_KEY) throw error;
+      const saved = await this.resultsDB.findByGame(code);
+      const { points, maxPoints } = saved.find((r) => r.user === user);
+      return { points, maxPoints, repeated: true };
+    }
+  }
+
+  /** Any player can ask for it, but it only happens when it has to. */
+  async closeIfDone(code: string): Promise<{ closed: boolean }> {
+    const game = await this.find(code);
+    if (game.status.closed) return { closed: true };
+    if (!(await this.isDone(code, game))) return { closed: false };
+    await this.turns.run(`close ${code}`, async () => {
+      const last = await this.store.get(code);
+      if (!last || !(await this.isDone(code, last))) return;
+      const players = await this.players.findByGame(code);
+      const marks = await this.resultsDB.findByGame(code);
+      await this.store.close(code, scoresOf(players, marks));
+    });
+    return { closed: true };
+  }
+
+  private async isDone(code: string, game: Game): Promise<boolean> {
+    if (game.status.closed || !hasStarted(game)) return false;
+    const players = await this.players.findByGame(code);
+    const marks = await this.resultsDB.findByGame(code);
+    return canClose(
+      game,
+      players,
+      marks.map(({ user }) => user),
+    );
+  }
+
+  /** Without somebody. Maybe the others were waiting for them. */
+  private async goOn(code: string): Promise<void> {
+    await this.showPlayers(code);
+    if (await this.store.get(code)) await this.closeIfDone(code);
+  }
+
+  private async showPlayers(code: string): Promise<void> {
+    await this.turns.run(`players ${code}`, async () => {
+      const players = await this.players.findByGame(code);
+      await this.store.setPlayers(code, players.map(toPlayer));
+    });
+  }
+
+  private async invite(code: string, game: Game, users: PublicUser[]) {
+    if (!users.length) return;
+    await this.players.invite(code, users, forgetAt(game));
+    await this.showPlayers(code);
+  }
+
+  private async forget(code: string): Promise<void> {
+    await this.resultsDB.removeFromGame(code);
+    await this.players.deleteByGame(code);
+  }
+
+  private async build(
+    organizer: string,
+    input: GameInput,
+  ): Promise<{ game: Game; invited: PublicUser[] }> {
+    const start = new Date(input.start);
+    if (start.getTime() < Date.now() - LATE) {
+      throw new BadRequestException('The game has to start later');
+    }
+    const activity: any = await this.activitiesDB.findById(input.activityId);
+    if (!activity) throw new NotFoundException('Activity not found');
+    const game: Game = {
+      title: input.title,
+      info: {
+        activityId: input.activityId,
+        activityTitle: activity.title,
+        language: activity.language,
+        keywords: [...(activity.keywords ?? [])],
+        type: activity.type,
+      },
+      status: {
+        organizer,
+        scheduled: false,
+        started: false,
+        closed: false,
+        maxTime: input.maxTime,
+        start: start.toISOString(),
+      },
+      players: [],
+      groupScores: scoresOf([], []),
+    };
+    return { game, invited: await this.usersDB.findPublic(input.players) };
+  }
+
+  private check(code: string): void {
+    if (!CODE.test(code)) throw new NotFoundException('Game not found');
+  }
+
+  private async find(code: string): Promise<Game> {
+    this.check(code);
+    const game = await this.store.get(code);
+    if (!game) throw new NotFoundException('Game not found');
+    return game;
+  }
+
+  /** The same answer for the games of other people. */
+  private async own(code: string, user: string): Promise<void> {
+    const game = await this.find(code);
+    if (game.status.organizer !== user) {
+      throw new NotFoundException('Game not found');
+    }
+  }
+}

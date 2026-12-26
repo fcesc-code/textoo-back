@@ -29,6 +29,7 @@ Each part of `src` is a module:
 | `activities`               | The activities, with an address for each type.                              |
 | `results`                  | Marks the answers, keeps them and makes the statistics.                     |
 | `classes`                  | The classes, their students and their activities.                           |
+| `games`                    | The group games: who plays, the answers and the results.                    |
 
 Everything that arrives is checked with the classes of the folders `dtos`. What is not there is ignored.
 
@@ -51,6 +52,13 @@ The API needs two values that are never in the code:
 
 - **To develop**, write them in `.env.development.local`, with a database that is not the real one. Git ignores this file. The tests need neither of them.
 - **In Google**, they are in Secret Manager. `firebase functions:secrets:set MONGODB_URI` asks for the value and keeps it. A new value is used after the next deployment.
+
+### The group games
+
+The games are in Firestore, in the project `textoo` of the web, because the browsers see there each change at once. They only read them: the API makes the changes.
+
+- **To develop**, start the emulator with `npm run firestore` in [textoo-front](https://github.com/fcesc-code/textoo-front), and write `FIRESTORE_EMULATOR_HOST=127.0.0.1:8085` in `.env.development.local`. Without it the games do not work, so that nobody develops with the real ones.
+- **In Google**, the account that runs the function, `textoo-backend@appspot.gserviceaccount.com`, needs the role _Cloud Datastore User_ in the project `textoo`.
 
 ### Deployment
 

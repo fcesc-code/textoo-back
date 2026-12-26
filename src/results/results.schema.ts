@@ -18,6 +18,7 @@ const ResultSchema = new mongoose.Schema({
   played: Date,
   seconds: Number,
   game: Boolean,
+  gameCode: String,
   correct: Number,
   incorrect: Number,
   unanswered: Number,
@@ -27,5 +28,10 @@ const ResultSchema = new mongoose.Schema({
 });
 ResultSchema.index({ user: 1, played: 1 });
 ResultSchema.index({ activity: 1, played: 1 });
+// Each player answers once in each game.
+ResultSchema.index(
+  { gameCode: 1, user: 1 },
+  { unique: true, partialFilterExpression: { gameCode: { $exists: true } } },
+);
 
 export { ResultSchema };
