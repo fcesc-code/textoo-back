@@ -1,4 +1,5 @@
 import { DB_ACTIVITIES_COLLECTION } from '../../shared/constants/collections';
+import { Visibility } from '../dtos/activity.interfaces';
 import * as mongoose from 'mongoose';
 
 const BestOptionActivityOptionSchema = new mongoose.Schema({
@@ -20,6 +21,7 @@ const BestOptionActivitySchema = new mongoose.Schema(
     author: { type: String, trim: true },
     type: { type: String, trim: true },
     language: { type: String, trim: true },
+    visibility: { type: String, enum: Object.values(Visibility) },
     // Not trimmed: the positions count from its first character.
     text: String,
     scores: {

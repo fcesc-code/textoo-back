@@ -253,6 +253,29 @@ describe('Games of the API', () => {
     expect((await as('biel', 'GET', path)).body).toHaveLength(1);
   });
 
+  it('should play the activities that are not for everybody', async () => {
+    const path = `/activities/${activityId}`;
+    const change = (visibility: string) =>
+      as('anna', 'PUT', `/activities/best-option-activities/${activityId}`, {
+        visibility,
+      });
+    const code = await create({ start: inSeconds(60), players: [] });
+    await join('carla', code);
+    await change('classes');
+    const seen = async (who: string) => (await as(who, 'GET', path)).status;
+    const carla = { game: code, user: people.carla.id };
+    const from = (seconds: number) =>
+      model('players').updateMany(carla, { from: inSeconds(seconds) });
+    await model('players').deleteMany({ ...carla, game: { $ne: code } });
+    expect(await seen('carla')).toBe(404);
+    await from(5);
+    expect(await seen('carla')).toBe(200);
+    expect((await as('biel', 'POST', '/games', input())).status).toBe(404);
+    expect((await as('anna', 'POST', '/games', input())).status).toBe(201);
+    await change('public');
+    await as('anna', 'DELETE', `/games/${code}`);
+  });
+
   it('should let only the organizer change or delete a game', async () => {
     const code = await create();
     const change = (who: string) =>

@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { isMongoId } from 'class-validator';
 import { SharedActivitiesRepository } from '../activities/repositories/shared.activities.repository';
+import { canTeach } from '../activities/services/access.service';
 import { ClassesRepository } from '../classes/classes.repository';
 import { ClassDocument } from '../classes/classes.schema';
 import { newCode } from '../classes/code';
@@ -233,7 +234,9 @@ export class GamesService {
       throw new NotFoundException('Class not found');
     }
     const activity: any = await this.activitiesDB.findById(input.activityId);
-    if (!activity) throw new NotFoundException('Activity not found');
+    if (!activity || !canTeach(activity, organizer)) {
+      throw new NotFoundException('Activity not found');
+    }
     const game: Game = {
       title: input.title,
       ...(input.classId ? { classId: input.classId } : {}),

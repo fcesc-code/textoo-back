@@ -1,24 +1,22 @@
 import { Module } from '@nestjs/common';
-import { MongooseModule } from '@nestjs/mongoose';
 import { ActivitiesModule } from '../activities/activities.module';
 import { ResultsModule } from '../results/results.module';
 import { AttemptsModule } from '../shared/attempts/attempts.module';
 import { UsersModule } from '../users/users.module';
+import { ClassesDataModule } from './classes-data.module';
 import { ClassesController } from './classes.controller';
-import { ClassesRepository } from './classes.repository';
-import { CLASSES, ClassSchema } from './classes.schema';
 import { ClassesService } from './classes.service';
 
 @Module({
   imports: [
     ActivitiesModule,
     AttemptsModule,
+    ClassesDataModule,
     ResultsModule,
     UsersModule,
-    MongooseModule.forFeature([{ name: CLASSES, schema: ClassSchema }]),
   ],
   controllers: [ClassesController],
-  providers: [ClassesRepository, ClassesService],
-  exports: [ClassesRepository],
+  providers: [ClassesService],
+  exports: [ClassesDataModule],
 })
 export class ClassesModule {}

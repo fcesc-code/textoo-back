@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { isMongoId } from 'class-validator';
 import { SharedActivitiesRepository } from '../activities/repositories/shared.activities.repository';
+import { canTeach } from '../activities/services/access.service';
 import { Result } from '../results/results.interfaces';
 import { ResultsRepository } from '../results/results.repository';
 import {
@@ -176,7 +177,10 @@ export class ClassesService {
     const { activities: before } = await this.findOwn(id, user);
     const added = activities.filter((activity) => !before.includes(activity));
     const found = await this.activitiesDB.findTitles(added);
-    if (found.length !== added.length) {
+    if (
+      found.length !== added.length ||
+      !found.every((activity) => canTeach(activity, user))
+    ) {
       throw new BadRequestException('Some activities do not exist');
     }
     await this.classesDB.update(id, { activities });
@@ -220,12 +224,13 @@ export class ClassesService {
   }
 
   /** In the order of the class, without those that were deleted. */
-  private async activities({ activities }: ClassDocument) {
+  private async activities({ activities, owner }: ClassDocument) {
     const found = await this.activitiesDB.findTitles(activities);
     const byId = new Map(found.map((a) => [String(a._id), a]));
     return activities.flatMap((id) => {
       const activity = byId.get(id);
-      if (!activity) return [];
+      // Its author can have kept it for their own classes.
+      if (!activity || !canTeach(activity, owner)) return [];
       return [{ activity: id, title: activity.title, type: activity.type }];
     });
   }

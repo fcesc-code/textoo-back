@@ -5,6 +5,7 @@ import {
   Font,
   Score,
   Timestamps,
+  Visibility,
 } from './activity.interfaces';
 import { SupportedLanguages } from './../../shared/interfaces/global.interfaces';
 
@@ -35,6 +36,9 @@ export abstract class ActivityDto {
 
   @ApiProperty()
   keywords: string[];
+
+  @ApiProperty({ enum: Visibility })
+  readonly visibility?: Visibility;
 
   constructor({
     type,
