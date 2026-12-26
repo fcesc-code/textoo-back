@@ -20,7 +20,8 @@ export class SharedActivitiesRepository {
   }
 
   async findById(id: string): Promise<ActivityDto> {
-    const data = await this.ActivityModel.findById(id).exec();
+    // With $eq it can only be compared, never read as an operator.
+    const data = await this.ActivityModel.findOne({ _id: { $eq: id } }).exec();
     return data;
   }
 
