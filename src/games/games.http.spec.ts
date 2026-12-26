@@ -25,6 +25,11 @@ class GamesInMemory extends GameStore {
       .filter(([, { status }]) => status.organizer === user)
       .map(([id, game]) => ({ ...game, id }));
   }
+  async findByClass(id: string) {
+    return [...this.games]
+      .filter(([, { classId }]) => classId === id)
+      .map(([code, game]) => ({ ...game, id: code }));
+  }
   async replace(code: string, game: Game) {
     this.games.set(code, structuredClone(game));
   }
@@ -159,6 +164,7 @@ describe('Games of the API', () => {
 
   it.each([
     ['GET', '/games'],
+    ['GET', '/games/class/aaaaaaaaaaaaaaaaaaaaaaaa'],
     ['POST', '/games'],
     ['PUT', '/games/ABC234'],
     ['DELETE', '/games/ABC234'],
@@ -213,6 +219,38 @@ describe('Games of the API', () => {
     );
     expect(found).toBe(status);
     expect(store.games.size).toBe(before);
+  });
+
+  it('should invite a class, whose students see its games', async () => {
+    const { body } = await as('anna', 'POST', '/classes', { name: '3r B' });
+    await as('biel', 'POST', '/classes/join', { code: body.code });
+    const path = `/games/class/${body._id}`;
+    const ofClass = { classId: body._id, players: undefined };
+    const later = await create({ ...ofClass, start: inSeconds(600) });
+    const code = await create(ofClass);
+    await create();
+    expect(game(code)!.players.map(({ userId }) => userId)).toEqual([
+      people.biel.id,
+    ]);
+    game(later)!.status.closed = true;
+    for (const who of ['anna', 'biel']) {
+      expect((await as(who, 'GET', path)).body).toMatchObject([
+        { code, title: 'A game for all', activityTitle: 'Cats', closed: false },
+        { code: later, closed: true },
+      ]);
+    }
+    expect(JSON.stringify((await as('biel', 'GET', path)).body)).not.toContain(
+      'biel_1',
+    );
+    // Neither others nor for the classes of others
+    expect((await as('carla', 'GET', path)).status).toBe(404);
+    expect((await as('anna', 'GET', '/games/class/x')).status).toBe(404);
+    const other = await as('biel', 'POST', '/games', input(ofClass));
+    expect(other.status).toBe(404);
+    // Changing the class changes who is invited.
+    await as('anna', 'PUT', `/games/${code}`, input({ players: [] }));
+    expect(game(code)!.players).toEqual([]);
+    expect((await as('biel', 'GET', path)).body).toHaveLength(1);
   });
 
   it('should let only the organizer change or delete a game', async () => {

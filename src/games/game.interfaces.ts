@@ -25,6 +25,8 @@ export interface GroupScore {
 /** What everybody who has the code can see. */
 export interface Game {
   title: string;
+  /** The class that plays it, if there is one. */
+  classId?: string;
   info: {
     activityId: string;
     activityTitle: string;

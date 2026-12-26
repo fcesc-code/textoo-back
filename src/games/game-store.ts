@@ -6,6 +6,7 @@ export abstract class GameStore {
   abstract create(code: string, game: Game): Promise<boolean>;
   abstract get(code: string): Promise<Game | null>;
   abstract findByOrganizer(user: string): Promise<(Game & { id: string })[]>;
+  abstract findByClass(id: string): Promise<(Game & { id: string })[]>;
   abstract replace(code: string, game: Game): Promise<void>;
   /** They do nothing if the game has been deleted. */
   abstract setPlayers(code: string, players: Game['players']): Promise<void>;

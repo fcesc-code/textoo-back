@@ -5,7 +5,10 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { isMongoId } from 'class-validator';
 import { SharedActivitiesRepository } from '../activities/repositories/shared.activities.repository';
+import { ClassesRepository } from '../classes/classes.repository';
+import { ClassDocument } from '../classes/classes.schema';
 import { newCode } from '../classes/code';
 import { ResultsRepository } from '../results/results.repository';
 import { ResultsService } from '../results/results.service';
@@ -46,10 +49,36 @@ export class GamesService {
     private resultsDB: ResultsRepository,
     private activitiesDB: SharedActivitiesRepository,
     private usersDB: UsersRepository,
+    private classesDB: ClassesRepository,
   ) {}
 
   async list(user: string) {
     return this.store.findByOrganizer(user);
+  }
+
+  /** The next ones first, and then the last that were played. */
+  async listOfClass(id: string, user: string) {
+    const found = await this.findClass(id);
+    const isMember = found.members.some((member) => member.user === user);
+    if (found.owner !== user && !isMember) {
+      throw new NotFoundException('Class not found');
+    }
+    const games = await this.store.findByClass(id);
+    return games
+      .map(({ id: code, title, info, status }) => ({
+        code,
+        title,
+        activityTitle: info.activityTitle,
+        start: status.start,
+        maxTime: status.maxTime,
+        closed: status.closed,
+      }))
+      .sort(
+        (a, b) =>
+          Number(a.closed) - Number(b.closed) ||
+          (a.closed ? -1 : 1) * a.start.localeCompare(b.start),
+      )
+      .slice(0, 50);
   }
 
   async create(user: string, input: GameInput): Promise<string> {
@@ -198,10 +227,16 @@ export class GamesService {
     if (start.getTime() < Date.now() - LATE) {
       throw new BadRequestException('The game has to start later');
     }
+    const ofClass = input.classId ? await this.findClass(input.classId) : null;
+    // The same answer for the classes of other people.
+    if (ofClass && ofClass.owner !== organizer) {
+      throw new NotFoundException('Class not found');
+    }
     const activity: any = await this.activitiesDB.findById(input.activityId);
     if (!activity) throw new NotFoundException('Activity not found');
     const game: Game = {
       title: input.title,
+      ...(input.classId ? { classId: input.classId } : {}),
       info: {
         activityId: input.activityId,
         activityTitle: activity.title,
@@ -220,7 +255,17 @@ export class GamesService {
       players: [],
       groupScores: scoresOf([], []),
     };
-    return { game, invited: await this.usersDB.findPublic(input.players) };
+    const guests = new Set([
+      ...(ofClass?.members ?? []).map((member) => member.user),
+      ...(input.players ?? []),
+    ]);
+    return { game, invited: await this.usersDB.findPublic([...guests]) };
+  }
+
+  private async findClass(id: string): Promise<ClassDocument> {
+    const found = isMongoId(id) ? await this.classesDB.findById(id) : null;
+    if (!found) throw new NotFoundException('Class not found');
+    return found;
   }
 
   private check(code: string): void {

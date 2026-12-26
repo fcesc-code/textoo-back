@@ -32,10 +32,11 @@ export class FirestoreGameStore extends GameStore {
   }
 
   async findByOrganizer(user: string): Promise<(Game & { id: string })[]> {
-    const { docs } = await this.games()
-      .where('status.organizer', '==', user)
-      .get();
-    return docs.map((game) => ({ ...(game.data() as Game), id: game.id }));
+    return this.find('status.organizer', user);
+  }
+
+  async findByClass(id: string): Promise<(Game & { id: string })[]> {
+    return this.find('classId', id);
   }
 
   async replace(code: string, game: Game): Promise<void> {
@@ -52,6 +53,11 @@ export class FirestoreGameStore extends GameStore {
 
   async delete(code: string): Promise<void> {
     await this.games().doc(code).delete();
+  }
+
+  private async find(field: string, value: string) {
+    const { docs } = await this.games().where(field, '==', value).get();
+    return docs.map((game) => ({ ...(game.data() as Game), id: game.id }));
   }
 
   private async update(code: string, changes: object): Promise<void> {
