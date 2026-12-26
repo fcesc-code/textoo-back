@@ -25,14 +25,14 @@ jest.mock('./app.module', () => {
 });
 
 /* The function as Firebase loads it, asked before Nest has started */
-describe('api function', () => {
+describe.each(['api', 'textoo'])('%s function', (name) => {
   let http: Server;
 
   const firstRequest = async () => {
     let api: any;
     jest.isolateModules(() => {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
-      api = require('./index').api;
+      api = require('./index')[name];
     });
     http = createServer(api);
     await new Promise<void>((done) => http.listen(0, '127.0.0.1', done));

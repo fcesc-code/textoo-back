@@ -66,6 +66,12 @@ The games are in Firestore, in the project `textoo` of the web, because the brow
 - **To develop**, start the emulator with `npm run firestore` in [textoo-front](https://github.com/fcesc-code/textoo-front), and write `FIRESTORE_EMULATOR_HOST=127.0.0.1:8085` in `.env.development.local`. Without it the games do not work, so that nobody develops with the real ones.
 - **In Google**, the account that runs the function, `textoo-backend@appspot.gserviceaccount.com`, needs the role _Cloud Datastore User_ in the project `textoo`.
 
+### The two functions
+
+Both answer the same. `api` is of the first generation, the old one. `textoo` is of the second one, and is the one that will stay: once the web asks it, `api` can be deleted.
+
+The first deployment of `textoo` needs the services _Cloud Run Admin API_ and _Eventarc API_ in the project `textoo-backend`.
+
 ### Deployment
 
 What gets to `main` is published after passing the checks, and then the API is asked if it works. This needs the variables `GOOGLE_IDENTITY_PROVIDER` and
