@@ -408,6 +408,30 @@ describe('API', () => {
     expect((await call('GET', `/activities/${_id}`)).status).toBe(404);
   });
 
+  it('should write the errors of the browsers, without who it was', async () => {
+    const log = jest.spyOn(console, 'error').mockImplementation();
+    const send = (message: unknown) =>
+      call('POST', '/site-errors', {
+        message,
+        stack: 'at https://site.test/main.js?user=1:2:3 for some.one@mail.test',
+        page: '/login?returnUrl=%2Fhome',
+        user: 'someone',
+      });
+    expect((await send('It is\nbroken')).status).toBe(204);
+    expect((await send('')).status).toBe(400);
+    expect((await send('x'.repeat(301))).status).toBe(400);
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(log.mock.calls[0][0])).toEqual({
+      severity: 'ERROR',
+      message: 'Site error: It is\nbroken',
+      stack: 'at https://site.test/main.js:2:3 for (email)',
+      page: '/login',
+    });
+    log.mockRestore();
+    const more = await Promise.all(Array.from({ length: 20 }, () => send('y')));
+    expect(more.some(({ status }) => status === 429)).toBe(true);
+  });
+
   it('should give in the lists only what they show', async () => {
     const sent = { ...ACTIVITY, questions: SOLUTIONS };
     const created = await call('POST', TRANSFORM_ASPECT, sent);
