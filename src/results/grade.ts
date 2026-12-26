@@ -78,6 +78,37 @@ function gradeSelections(
   };
 }
 
+/** As in the page: the capital letters and the punctuation do not count. */
+const plain = (text: string) =>
+  text
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/[’‘´`]/g, "'")
+    .replace(/[.,;:!?¡¿…«»"“”]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+function gradeSentences(questions: any[], texts: ResultInput['texts']): Grade {
+  const given = new Map(texts.map((t) => [t.question, t.text]));
+  const details = questions.map(({ validSolutions }, i): AnswerDetail => {
+    const question = String(i + 1);
+    const text = given.get(question) ?? '';
+    const right = cut(validSolutions[0]);
+    if (!plain(text)) return { question, value: 'unanswered', right };
+    return validSolutions.some((valid) => plain(valid) === plain(text))
+      ? { question, value: 'correct', right }
+      : { question, value: 'incorrect', right, given: cut(text.trim()) };
+  });
+  return {
+    correct: count(details, 'correct'),
+    incorrect: count(details, 'incorrect'),
+    unanswered: count(details, 'unanswered'),
+    details,
+    // Nobody writes a whole sentence right without knowing.
+    penalty: 0,
+  };
+}
+
 /** Never less than nothing, and with two decimals at most. */
 export const pointsOf = ({ correct, penalty }: Grade, perQuestion: number) =>
   Math.round(perQuestion * Math.max(0, correct - penalty) * 100) / 100;
@@ -93,6 +124,8 @@ export function grade(activity: any, input: ResultInput): Grade | null {
         activity.positions ?? [],
         input.selections ?? [],
       );
+    case ActivityType.TRANSFORM_ASPECT:
+      return gradeSentences(activity.questions ?? [], input.texts ?? []);
     default:
       return null;
   }

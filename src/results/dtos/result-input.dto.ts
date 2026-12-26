@@ -40,6 +40,19 @@ class SelectionInput {
   end: number;
 }
 
+class TextInput {
+  /** The number of the sentence, from 1. */
+  @ApiProperty()
+  @IsString()
+  @MaxLength(100)
+  question: string;
+
+  @ApiProperty()
+  @IsString()
+  @MaxLength(1000)
+  text: string;
+}
+
 /** What was answered. The API says what is right. */
 export class ResultInput {
   @ApiProperty()
@@ -72,4 +85,12 @@ export class ResultInput {
   @ValidateNested({ each: true })
   @Type(() => SelectionInput)
   selections?: SelectionInput[];
+
+  @ApiProperty({ type: [TextInput], required: false })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(500)
+  @ValidateNested({ each: true })
+  @Type(() => TextInput)
+  texts?: TextInput[];
 }

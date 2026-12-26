@@ -122,7 +122,40 @@ describe('grade', () => {
     expect(points(1, 1, 1, 1)).toBe(0);
   });
 
+  it('should check the sentences', () => {
+    const activity = {
+      type: 'transform_aspect',
+      questions: [
+        { validSolutions: ["L'home va ser vist.", 'Fou vist, l’home.'] },
+        { validSolutions: ['És vista.'] },
+        { validSolutions: ['x y'] },
+      ],
+    };
+    const texts = [
+      { question: '1', text: " fou vist  l'home" },
+      { question: '2', text: 'Es vista.' },
+      { question: '3', text: ' . ' },
+      { question: '9', text: 'x y' },
+    ];
+    expect(grade(activity, input({ texts }))).toEqual({
+      correct: 1,
+      incorrect: 1,
+      unanswered: 1,
+      penalty: 0,
+      details: [
+        { question: '1', value: 'correct', right: "L'home va ser vist." },
+        {
+          question: '2',
+          value: 'incorrect',
+          right: 'És vista.',
+          given: 'Es vista.',
+        },
+        { question: '3', value: 'unanswered', right: 'x y' },
+      ],
+    });
+  });
+
   it('should not grade what cannot be played', () => {
-    expect(grade({ type: 'transform_aspect' }, input({}))).toBeNull();
+    expect(grade({ type: 'order_elements' }, input({}))).toBeNull();
   });
 });
