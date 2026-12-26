@@ -7,6 +7,15 @@ import { SupportedLanguages } from './../../shared/interfaces/global.interfaces'
 import { MODELS } from '../models/activities.models';
 import { DB_ACTIVITIES_COLLECTION } from '../../shared/constants/collections';
 
+/** What the lists show. The texts are asked for one by one, to play them. */
+const LISTED =
+  'title task type language keywords font author scores timestamps';
+
+export type ListedActivity = Pick<
+  CommonActivityDto,
+  '_id' | 'title' | 'task' | 'type' | 'language' | 'keywords' | 'font'
+>;
+
 @Injectable()
 export class SharedActivitiesRepository {
   constructor(
@@ -14,9 +23,28 @@ export class SharedActivitiesRepository {
     private ActivityModel: Model<CommonActivityDto>,
   ) {}
 
-  async findAll(): Promise<ActivityDto[]> {
-    const data = await this.ActivityModel.find().exec();
-    return data;
+  findAll(): Promise<ListedActivity[]> {
+    return this.list({});
+  }
+
+  /** Some old activities have sentences without a text. */
+  findPlayable(): Promise<ListedActivity[]> {
+    return this.list({
+      $or: [
+        { type: { $ne: ActivityType.TRANSFORM_ASPECT } },
+        {
+          'questions.0': { $exists: true },
+          questions: { $not: { $elemMatch: { providedText: null } } },
+        },
+      ],
+    });
+  }
+
+  private list(filter: object): Promise<ListedActivity[]> {
+    return this.ActivityModel.find(filter)
+      .select(LISTED)
+      .lean<ListedActivity[]>()
+      .exec();
   }
 
   /** Only what is needed to list them. */
@@ -35,16 +63,12 @@ export class SharedActivitiesRepository {
     return data;
   }
 
-  async findByType(type: string): Promise<ActivityDto[]> {
-    const data = await this.ActivityModel.find({
-      type: type as ActivityType,
-    }).exec();
-    return data;
+  findByType(type: string): Promise<ListedActivity[]> {
+    return this.list({ type: type as ActivityType });
   }
 
-  async findByUserId(userId: string): Promise<ActivityDto[]> {
-    const data = await this.ActivityModel.find({ author: userId }).exec();
-    return data;
+  findByUserId(userId: string): Promise<ListedActivity[]> {
+    return this.list({ author: userId });
   }
 
   /** Nobody can change an activity without an author, but all can play it. */
@@ -55,22 +79,17 @@ export class SharedActivitiesRepository {
     ).exec();
   }
 
-  async findByKeyword(keyword: string): Promise<ActivityDto[]> {
-    const data = await this.ActivityModel.find({
-      keywords: keyword,
-    }).exec();
-    return data;
+  findByKeyword(keyword: string): Promise<ListedActivity[]> {
+    return this.list({ keywords: keyword });
   }
 
-  async findByLanguage(language: string): Promise<ActivityDto[]> {
-    const data = await this.ActivityModel.find({
+  findByLanguage(language: string): Promise<ListedActivity[]> {
+    return this.list({
       language: language as SupportedLanguages,
-    }).exec();
-    return data;
+    });
   }
 
-  async findByTitle(title: string): Promise<ActivityDto[]> {
-    const data = await this.ActivityModel.find({ title }).exec();
-    return data;
+  findByTitle(title: string): Promise<ListedActivity[]> {
+    return this.list({ title });
   }
 }

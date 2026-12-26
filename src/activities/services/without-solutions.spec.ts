@@ -1,4 +1,4 @@
-import { isComplete, withoutSolutions } from './without-solutions';
+import { withoutSolutions } from './without-solutions';
 
 describe('withoutSolutions', () => {
   it('should leave out the right option', () => {
@@ -32,15 +32,6 @@ describe('withoutSolutions', () => {
     expect(withoutSolutions({ text: 'abc', positions })).toEqual({
       text: 'abc',
     });
-  });
-
-  it('should find the sentences without a text', () => {
-    const type = 'transform_aspect';
-    const activity = (...questions: object[]) => ({ type, questions });
-    expect(isComplete({ type: 'select_text' })).toBe(true);
-    expect(isComplete(activity({ providedText: 'a' }))).toBe(true);
-    expect(isComplete(activity({ providedText: 'a' }, {}))).toBe(false);
-    expect(isComplete(activity())).toBe(false);
   });
 
   it('should leave out the texts that are valid', () => {

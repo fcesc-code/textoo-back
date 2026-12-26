@@ -1,5 +1,3 @@
-import { ActivityType } from '../dtos/activity.interfaces';
-
 /** What is known of a question that has nothing to do with its solution. */
 const QUESTION = ['id', 'position', 'start', 'end', 'providedText'];
 
@@ -27,9 +25,3 @@ export function withoutSolutions(document: any) {
     })),
   };
 }
-
-/** Some old activities have sentences without a text. Only their author sees them. */
-export const isComplete = ({ type, questions }: any): boolean =>
-  type !== ActivityType.TRANSFORM_ASPECT ||
-  (!!questions?.length &&
-    questions.every((question: any) => !!question.providedText));

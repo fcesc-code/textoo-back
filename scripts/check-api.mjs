@@ -13,10 +13,23 @@ const checks = {
     const response = await get('/activities/all');
     return response.status === 200 && Array.isArray(await response.json());
   },
-  'the activities come without the solutions': async () =>
-    !/"(correct|positions|validSolutions)"/.test(
-      await (await get('/activities/all')).text(),
-    ),
+  'the activities come without the solutions': async () => {
+    const list = await (await get('/activities/all')).json();
+    // One of each type.
+    const ids = Object.values(
+      Object.fromEntries(list.map(({ type, _id }) => [type, _id])),
+    );
+    const texts = await Promise.all(
+      ids.map(async (id) => (await get(`/activities/${id}`)).text()),
+    );
+    return (
+      ids.length > 0 &&
+      texts.every((text) => text.includes('"text"')) &&
+      !/"(correct|positions|validSolutions)"/.test(
+        JSON.stringify(list) + texts.join(),
+      )
+    );
+  },
   'the users need a session': async () =>
     (await get('/users/all')).status === 401,
   'the groups need a session': async () =>
