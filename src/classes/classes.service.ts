@@ -34,6 +34,14 @@ export const settingsOf = ({ subject, course, country }: ClassSettings) => ({
   country: country ?? '',
 });
 
+/** Only what a class has. What is not sent stays as it is. */
+const settingsOf = ({ name, subject, course, country }: ClassInput) => ({
+  name,
+  ...(subject === undefined ? {} : { subject }),
+  ...(course === undefined ? {} : { course }),
+  ...(country === undefined ? {} : { country }),
+});
+
 @Injectable()
 export class ClassesService {
   constructor(
@@ -73,7 +81,7 @@ export class ClassesService {
     const { length } = await this.classesDB.findByOwner(user);
     if (length >= MAX_CLASSES)
       throw new BadRequestException('Too many classes');
-    const { _id, code } = await this.classesDB.create(user, { ...input });
+    const { _id, code } = await this.classesDB.create(user, settingsOf(input));
     return { _id, name: input.name, code };
   }
 
@@ -182,7 +190,7 @@ export class ClassesService {
 
   async change(id: string, user: string, input: ClassInput) {
     await this.findOwn(id, user);
-    await this.classesDB.update(id, { ...input });
+    await this.classesDB.update(id, settingsOf(input));
   }
 
   async setActivities(
