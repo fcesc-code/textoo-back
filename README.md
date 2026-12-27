@@ -31,6 +31,8 @@ Each part of `src` is a module:
 | `classes`                  | The classes, their students and their activities.                           |
 | `games`                    | The group games: who plays, the answers and the results.                    |
 
+What is kept, and the types of each collection, are in [data-model](data-model/README.md).
+
 An activity can be for everybody or, with `visibility: 'classes'`, only for the classes and the games of its author. For the others it does not exist.
 
 The solutions of an activity have their own address, `/activities/:id/solutions`. It refuses them to those who are in a group game with that activity, until the game is over.

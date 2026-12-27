@@ -3,6 +3,8 @@ import { MongooseModule } from '@nestjs/mongoose';
 
 import { ClassesDataModule } from '../classes/classes-data.module';
 import { PlayersModule } from '../games/players.module';
+import { ResultsDataModule } from '../results/results-data.module';
+import { UsersModule } from '../users/users.module';
 import { MODELS } from './models/activities.models';
 
 import { BestOptionActivitySchema } from './schemas/best-option.activity.schema';
@@ -22,12 +24,15 @@ import { SharedActivitiesRepository } from './repositories/shared.activities.rep
 import { SharedActivitiesController } from './controllers/shared.activities.controller';
 
 import { SharedActivitiesService } from './services/shared.activities.service';
+import { DetailsService } from './services/details.service';
 import { AccessService } from './services/access.service';
 import { SolutionsService } from './services/solutions.service';
 
 @Module({
   imports: [
     ClassesDataModule,
+    ResultsDataModule,
+    UsersModule,
     PlayersModule,
     MongooseModule.forFeature([
       {
@@ -61,6 +66,7 @@ import { SolutionsService } from './services/solutions.service';
     SharedActivitiesRepository,
     SharedActivitiesService,
     AccessService,
+    DetailsService,
     SolutionsService,
   ],
   exports: [AccessService, SharedActivitiesRepository, SolutionsService],

@@ -31,7 +31,7 @@ export class ResultsService {
     }
     const perQuestion = activity.scores?.scorePerQuestion || 1;
     const { correct, incorrect, unanswered, details } = answers;
-    return this.resultsDB.create({
+    const result = await this.resultsDB.create({
       correct,
       incorrect,
       unanswered,
@@ -48,5 +48,10 @@ export class ResultsService {
       points: pointsOf(answers, perQuestion),
       maxPoints: perQuestion * details.length,
     });
+    await this.activitiesDB.addPlay(input.activityId, async () => {
+      const id = input.activityId;
+      return (await this.resultsDB.countByActivity([id])).get(id) ?? 1;
+    });
+    return result;
   }
 }

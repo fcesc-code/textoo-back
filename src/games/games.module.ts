@@ -29,5 +29,6 @@ import { TurnsService } from './turns.service';
     TurnsService,
     { provide: GameStore, useClass: FirestoreGameStore },
   ],
+  exports: [GameStore],
 })
 export class GamesModule {}

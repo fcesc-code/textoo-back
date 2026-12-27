@@ -17,5 +17,5 @@
     "noFallthroughCasesInSwitch": true,
     "types": ["node", "jest"]
   },
-  "exclude": ["node_modules", "dist", "keys", "src/keys"]
+  "exclude": ["node_modules", "dist", "keys", "src/keys", "data-model"]
 }

@@ -45,6 +45,20 @@ export class PlayersRepository {
       .exec();
   }
 
+  /** The codes of the games of this user that are not over, the next first. */
+  async findPending(user: string, max: number): Promise<string[]> {
+    const found = await this.PlayerModel.find({
+      user,
+      until: { $gt: new Date() },
+    })
+      .sort({ from: 1 })
+      .limit(max)
+      .select('game')
+      .lean<{ game: string }[]>()
+      .exec();
+    return found.map(({ game }) => game);
+  }
+
   async has(game: string, user: string): Promise<boolean> {
     return !!(await this.PlayerModel.exists({ game, user }).exec());
   }

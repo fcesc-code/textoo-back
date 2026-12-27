@@ -7,6 +7,7 @@ import {
   IsBoolean,
   IsDefined,
   IsEnum,
+  IsIn,
   IsInt,
   IsObject,
   IsOptional,
@@ -17,9 +18,12 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { SupportedLanguages } from './../../shared/interfaces/global.interfaces';
+import {
+  SupportedLanguages,
+  VARIETIES,
+} from './../../shared/interfaces/global.interfaces';
 
-import { Visibility } from './activity.interfaces';
+import { Level, Visibility } from './activity.interfaces';
 
 const MAX_TEXT = 100_000;
 
@@ -166,6 +170,18 @@ class ActivityInput {
   @IsOptional()
   @IsEnum(Visibility)
   visibility?: Visibility;
+
+  /** Without one, it is empty. */
+  @ApiProperty({ enum: Level })
+  @IsOptional()
+  @IsIn(['', ...Object.values(Level)])
+  level?: Level | '';
+
+  /** Of its language, or empty. */
+  @ApiProperty()
+  @IsOptional()
+  @IsIn(['', ...Object.values(VARIETIES).flat()])
+  variety?: string;
 
   @ApiProperty()
   @IsString()

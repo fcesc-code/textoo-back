@@ -17,6 +17,6 @@ import { ClassesService } from './classes.service';
   ],
   controllers: [ClassesController],
   providers: [ClassesService],
-  exports: [ClassesDataModule],
+  exports: [ClassesDataModule, ClassesService],
 })
 export class ClassesModule {}

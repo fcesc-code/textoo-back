@@ -20,5 +20,6 @@ const PlayersSchema = new mongoose.Schema({
 PlayersSchema.index({ game: 1, user: 1 }, { unique: true });
 
 PlayersSchema.index({ activity: 1, until: 1 });
+PlayersSchema.index({ user: 1, until: 1 });
 
 export { PlayersSchema };

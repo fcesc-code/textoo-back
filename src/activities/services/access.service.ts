@@ -1,21 +1,24 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ClassesRepository } from '../../classes/classes.repository';
 import { PlayersRepository } from '../../games/players.repository';
+import { isArchived } from './archive';
 import { Visibility } from '../dtos/activity.interfaces';
 
 interface Owned {
   _id?: unknown;
   author?: string;
   visibility?: Visibility;
+  lastUse?: Date;
 }
 
 /** If somebody can use it for their own classes and games. */
 export function canTeach(
-  { author, visibility }: Owned,
+  { author, visibility, lastUse }: Owned,
   user: string | null,
 ): boolean {
   return (
-    visibility !== Visibility.CLASSES || (!!user && user === String(author))
+    (visibility !== Visibility.CLASSES && !isArchived({ lastUse })) ||
+    (!!user && user === String(author))
   );
 }
 

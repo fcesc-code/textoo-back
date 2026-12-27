@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { Test } from '@nestjs/testing';
@@ -6,6 +7,7 @@ import { AppModule } from '../app.module';
 import { GameStore } from './game-store';
 import { Game } from './game.interfaces';
 import { SILENT_AFTER } from './players.repository';
+import { PLAYERS } from './players.schema';
 
 class GamesInMemory extends GameStore {
   games = new Map<string, Game>();
@@ -24,6 +26,9 @@ class GamesInMemory extends GameStore {
     return [...this.games]
       .filter(([, { status }]) => status.organizer === user)
       .map(([id, game]) => ({ ...game, id }));
+  }
+  async setGradable(code: string, gradable: boolean) {
+    this.games.get(code)!.gradable = gradable;
   }
   async findByClass(id: string) {
     return [...this.games]
@@ -126,7 +131,7 @@ describe('Games of the API', () => {
         likedActivities: [],
         preferences: { language: 'ca' },
         email: `${name}@example.test`,
-        password: 'a password',
+        password: ['Aa', 12, '!', randomUUID()].join(''),
       };
       const { body } = await as('', 'POST', '/users', person);
       const session = await as('', 'POST', '/auth', person);
@@ -164,9 +169,11 @@ describe('Games of the API', () => {
 
   it.each([
     ['GET', '/games'],
+    ['GET', '/games/pending'],
     ['GET', '/games/class/aaaaaaaaaaaaaaaaaaaaaaaa'],
     ['POST', '/games'],
     ['PUT', '/games/ABC234'],
+    ['PUT', '/games/ABC234/gradable'],
     ['DELETE', '/games/ABC234'],
     ['POST', '/games/ABC234/join'],
     ['POST', '/games/ABC234/here'],
@@ -253,6 +260,56 @@ describe('Games of the API', () => {
     expect((await as('biel', 'GET', path)).body).toHaveLength(1);
   });
 
+  it('should report the marks of a class with its games', async () => {
+    const { body } = await as('anna', 'POST', '/classes', {
+      name: '3r B',
+      course: '2026-2027',
+    });
+    const path = `/classes/${body._id}`;
+    await as('biel', 'POST', '/classes/join', { code: body.code });
+    await as('anna', 'PUT', `${path}/activities`, { activities: [activityId] });
+    const alone = { gradable: true };
+    expect((await as('anna', 'POST', '/games', input(alone))).status).toBe(400);
+    const ofClass = { classId: body._id, players: undefined };
+    const code = await create({ ...ofClass, title: 'The exam', ...alone });
+    const next = await create({ ...ofClass, ...alone });
+    startAt(code, -10);
+    await join('biel', code);
+    await answer('biel', code, 0);
+    startAt(code, -400);
+    await as('anna', 'POST', `/games/${code}/close`);
+
+    expect((await as('biel', 'GET', `${path}/report`)).status).toBe(404);
+    const report = async () => (await as('anna', 'GET', `${path}/report`)).body;
+    const made = await report();
+    expect(made).toMatchObject({
+      name: '3r B',
+      course: '2026-2027',
+      teacher: 'anna_1',
+      counted: 1,
+      average: 10,
+      students: [{ alias: 'biel_1', grade: 10, done: 1 }],
+    });
+    expect(made.items).toMatchObject([
+      { kind: 'activity', title: 'Cats', gradable: false, done: 0 },
+      { kind: 'game', title: 'The exam', gradable: true, average: 10 },
+      { kind: 'game', id: next, pending: true, done: 0 },
+    ]);
+    expect(JSON.stringify(made)).not.toMatch(/email|password/);
+
+    const change = (who: string, gradable: unknown) =>
+      as(who, 'PUT', `/games/${code}/gradable`, { gradable });
+    expect((await change('biel', false)).status).toBe(404);
+    expect((await change('anna', 'no')).status).toBe(400);
+    expect((await change('anna', false)).status).toBe(204);
+    expect(await report()).toMatchObject({ counted: 0, average: null });
+    const listed = await as('anna', 'GET', `/games/class/${body._id}`);
+    expect(listed.body[1]).toMatchObject({ code, gradable: false });
+    expect(listed.body[1].assigned).toMatch(/^20/);
+    for (const id of [code, next]) await as('anna', 'DELETE', `/games/${id}`);
+    await as('anna', 'DELETE', path);
+  });
+
   it('should play the activities that are not for everybody', async () => {
     const path = `/activities/${activityId}`;
     const change = (visibility: string) =>
@@ -274,6 +331,29 @@ describe('Games of the API', () => {
     expect((await as('anna', 'POST', '/games', input())).status).toBe(201);
     await change('public');
     await as('anna', 'DELETE', `/games/${code}`);
+  });
+
+  it('should say which games somebody can play', async () => {
+    const pending = async (who: string) => {
+      const { body } = await as(who, 'GET', '/games/pending');
+      expect(Math.abs(body.now - Date.now())).toBeLessThan(5_000);
+      return body.games.map(({ code }: { code: string }) => code);
+    };
+    await model('players').deleteMany({});
+    const later = await create({ start: inSeconds(600) });
+    const code = await create();
+    expect(await pending('biel')).toEqual([code, later]);
+    const { body } = await as('biel', 'GET', '/games/pending');
+    expect(Object.keys(body.games[0]).sort()).toEqual(
+      ['activityTitle', 'code', 'maxTime', 'start', 'title'].sort(),
+    );
+    // Not those of other people, until coming in with the code.
+    expect(await pending('carla')).toEqual([]);
+    await join('carla', code);
+    expect(await pending('carla')).toEqual([code]);
+    game(later)!.status.closed = true;
+    await as('anna', 'DELETE', `/games/${code}`);
+    expect(await pending('biel')).toEqual([]);
   });
 
   it('should let only the organizer change or delete a game', async () => {
@@ -327,6 +407,30 @@ describe('Games of the API', () => {
     // One tells it for all of them.
     expect(store.changes - before).toBeLessThan(arrivals.length / 2);
     expect(online(code).sort()).toEqual(['anna', 'biel', 'carla']);
+  });
+
+  it('should have place for a whole class and its teacher', async () => {
+    const code = await create();
+    const seats = (from: number, to: number) =>
+      Array.from({ length: to - from }, (_, n) => ({
+        game: code,
+        user: `guest ${from + n}`,
+        alias: 'guest',
+        avatar: '',
+        online: false,
+      }));
+    // Biel is invited.
+    await model(PLAYERS).insertMany(seats(1, 49));
+    expect((await join('carla', code)).status).toBeLessThan(300);
+    expect((await join('anna', code)).status).toBeLessThan(300);
+    expect((await join('biel', code)).status).toBeLessThan(300);
+    await model(PLAYERS).deleteOne({ game: code, user: people.carla.id });
+    await model(PLAYERS).insertMany(seats(49, 50));
+    expect(await join('carla', code)).toMatchObject({
+      status: 409,
+      body: { message: 'This game is full' },
+    });
+    expect((await join('anna', code)).status).toBeLessThan(300);
   });
 
   it('should tell the others only what changes', async () => {

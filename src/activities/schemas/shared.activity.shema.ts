@@ -1,5 +1,5 @@
 import { DB_ACTIVITIES_COLLECTION } from '../../shared/constants/collections';
-import { Visibility } from '../dtos/activity.interfaces';
+import { Level, Visibility } from '../dtos/activity.interfaces';
 import * as mongoose from 'mongoose';
 
 const SharedActivitySchema = new mongoose.Schema(
@@ -9,6 +9,10 @@ const SharedActivitySchema = new mongoose.Schema(
     author: { type: String, trim: true },
     type: { type: String, trim: true },
     language: { type: String, trim: true },
+    level: { type: String, enum: ['', ...Object.values(Level)] },
+    variety: String,
+    plays: Number,
+    lastUse: Date,
     visibility: { type: String, enum: Object.values(Visibility) },
     text: { type: String, trim: true },
     scores: {

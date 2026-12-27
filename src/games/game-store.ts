@@ -11,5 +11,6 @@ export abstract class GameStore {
   /** They do nothing if the game has been deleted. */
   abstract setPlayers(code: string, players: Game['players']): Promise<void>;
   abstract close(code: string, scores: Game['groupScores']): Promise<void>;
+  abstract setGradable(code: string, gradable: boolean): Promise<void>;
   abstract delete(code: string): Promise<void>;
 }
