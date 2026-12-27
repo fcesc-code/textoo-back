@@ -28,6 +28,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint:ci
+      # Two of the tests use it, and they would download it at the same time.
+      - name: Download the MongoDB of the tests
+        run: node -e "require('mongodb-memory-server-core').MongoBinary.getPath()"
       - run: npm run test:ci
       # Google installs, builds and runs the API with Node 22.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
