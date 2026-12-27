@@ -18,7 +18,7 @@ export interface Class {
   members: { user: Id; joined: Date }[];
   /** Of `activities`: those to do, in their order. */
   activities: Id[];
-  /** The classes of before do not have it: then, all of them count. */
+  /** The activities given before this was kept are not here: they do not count. */
   assignments?: Assignment[];
 }
 
