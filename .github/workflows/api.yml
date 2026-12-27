@@ -37,7 +37,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - name: Load the function without the settings, as a deployment does
-        run: node -e "if (!require('./dist/src/index.js').api) process.exit(1)"
+        run: node -e "const { api, textoo } = require('./dist/src/index.js'); if (!api || !textoo) process.exit(1)"
 
   deploy:
     name: Deploy

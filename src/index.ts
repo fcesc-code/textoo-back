@@ -3,6 +3,7 @@ import { ExpressAdapter } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { SETTINGS } from './shared/settings';
 import * as functions from 'firebase-functions/v1';
+import { onRequest } from 'firebase-functions/v2/https';
 import express from 'express';
 
 const server = express();
@@ -54,10 +55,33 @@ const start = () =>
 
 // The routes exist only once Nest has started: a request that came earlier
 // would get a 404.
+const answer = async (request: express.Request, response: express.Response) => {
+  await start();
+  server(request, response);
+};
+
+const REGION = 'europe-west1';
+
+/** The first generation. The web uses it until it asks the other one. */
 export const api = functions
-  .region('europe-west1')
+  .region(REGION)
   .runWith({ secrets: [...SETTINGS] })
-  .https.onRequest(async (request, response) => {
-    await start();
-    server(request, response);
-  });
+  .https.onRequest(answer);
+
+/**
+ * The second generation: one instance answers many requests at once, so a
+ * whole class does not have to wait for many of them to start.
+ */
+export const textoo = onRequest(
+  {
+    region: REGION,
+    secrets: [...SETTINGS],
+    // The one that can write the games. By default it would be another.
+    serviceAccount: 'textoo-backend@appspot.gserviceaccount.com',
+    invoker: 'public',
+    memory: '512MiB',
+    concurrency: 80,
+    maxInstances: 10,
+  },
+  answer,
+);
